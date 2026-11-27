@@ -1,4 +1,11 @@
 // Independent G-code simulator: knows only physical facts, not gcode.js's maths. Throws on any violation.
+// independent of gcode.js: sample the segment finely (0.05 mm), so a line through a keep-out is caught
+function segmentHits(ax, ay, bx, by, k) {
+  const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / 0.05));
+  for (let i = 0; i <= n; i++) { const t = i / n, x = ax + (bx - ax) * t, y = ay + (by - ay) * t; if (x >= k[0] && x <= k[2] && y >= k[1] && y <= k[3]) return true; }
+  return false;
+}
+
 const assert = require("node:assert");
 // Independent physical facts, in the printer's own coordinates: [x0, y0, x1, y1 (where the nozzle may go), max Z,
 // nozzle keep-outs, dialect, firmware, pause command]. Bambu Lab by hand; every other printer straight from OrcaSlicer's data
@@ -120,7 +127,9 @@ function simulate(gcode, s, opts = {}) {
       assert.ok(z >= 2 && z <= bz, `Z outside the printer ${where}`);
     }
     if ("X" in m) {
+      const px0 = x, py0 = y; // where the nozzle was: the whole straight line must stay out of the keep-outs
       x = m.X; y = m.Y;
+      if (px0 !== null && px0 !== undefined) for (const ko of keepouts) assert.ok(!segmentHits(px0, py0, x, y, ko), `move cuts through a keep-out ${where}`);
       assert.ok(z !== null, `XY move before any Z move ${where}`);
       assert.ok(x >= X0 && x <= X1 && y >= Y0 && y <= Y1, `nozzle off the bed ${where}`);
       for (const ko of keepouts) assert.ok(!(x >= ko[0] && x <= ko[2] && y >= ko[1] && y <= ko[3]), `nozzle in keep-out ${where}`);

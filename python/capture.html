@@ -87,13 +87,13 @@ $("save").onclick = async () => {
   if (!strokes.length) { $("msg").textContent = "Write something first."; return; }
   $("msg").textContent = "Saving…";
   try {
-    const r = await fetch("/save", { method: "POST", headers: { "Content-Type": "application/json" },
+    const r = await fetch("/save", { method: "POST", headers: { "Content-Type": "application/json", "X-Capture-Key": new URLSearchParams(location.search).get("k") || "" },
       body: JSON.stringify({ name: $("name").value.trim(), text: $("text").value.trim(), strokes }) });
     const j = await r.json();
     if (!j.ok) { $("msg").textContent = "Not saved: " + j.error; return; }
     $("msg").textContent = `Saved as style "${j.style}". Write another sentence to make more styles.`;
     strokes = []; redraw();
-    const m = $("name").value.match(/^(.*?)(\d+)$/);
+    const m = j.style.match(/^(.*?)(\d+)$/); // the name it was saved under (mine-1 taken: mine-2)
     if (m) $("name").value = m[1] + (Number(m[2]) + 1);
     $("next").click();
   } catch (err) { $("msg").textContent = "Not saved: " + err; }

@@ -1159,3 +1159,17 @@ test("a hand's page: lines never pile up at one left edge, and line spacing does
   const cv = Math.sqrt(ok.reduce((a, b) => a + (b - m) ** 2, 0) / ok.length) / m;
   assert.ok(cv < 0.12, `line spacing varies ${cv.toFixed(3)} (sd/mean)`);
 });
+
+test("keep-outs: a straight move between two safe points never cuts through one (the P1/X1 cutter corner)", () => {
+  const s = withSet({ "printer.model": "Bambu Lab P1P / P1S", "paper.size": "A6", "printer.offset_x": 0, "printer.offset_y": 0, "printer.level": false });
+  Object.assign(s.paper, { x: 0, y: 0 });
+  const cfg = G.resolve(s), at = (X, Y) => [X - cfg.paper.x, cfg.paper.y + cfg.paper.height - Y]; // nozzle position -> page point
+  // pen-up travel from (10,30) to (20,20) would pass (15,25), inside the cutter's [0,0,18,28]: it goes around a corner instead
+  const gcode = G.toGcode([{ shift: 0, strokes: [[at(30, 40), at(10, 30)], [at(20, 20), at(40, 20)]] }], cfg, ["t"]);
+  simulate(gcode, cfg); // the simulator checks every straight line against the keep-outs too
+  assert.match(gcode, /G0 X(10\.00 Y20\.00|20\.00 Y30\.00) F\d+\nG0 X20\.00 Y20\.00/);
+  // a drawn line can't be rerouted: refused
+  assert.throws(() => G.toGcode([{ shift: 0, strokes: [[at(10, 30), at(20, 20)]] }], cfg, ["t"]), /Refusing a move/);
+  // and the simulator itself catches a cut corner in a hand-written file
+  assert.throws(() => simulate(gcode.replace(/G0 X(10\.00 Y20\.00|20\.00 Y30\.00) F\d+\n/, ""), cfg), /cuts through a keep-out/);
+});

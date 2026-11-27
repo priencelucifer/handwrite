@@ -35,6 +35,40 @@ for bad in ({"name": "../x", "text": text, "strokes": strokes}, {"name": "ok", "
         raise AssertionError("bad capture accepted")
     except ValueError:
         pass
+# A capture never replaces a style: a preset name is refused, a taken mine-N moves on to the next free number.
+sample = {"text": text, "strokes": strokes}
+try:
+    capture_server.save_capture({"name": "9", **sample})
+    raise AssertionError("capture replaced preset 9")
+except ValueError:
+    pass
+assert capture_server.save_capture({"name": "mine-1", **sample}) == "mine-1"
+assert capture_server.save_capture({"name": "mine-1", **sample}) == "mine-2"
+# The server (here on loopback only, a spare port): only the app's own page can save, by key, as JSON, to this computer.
+import http.client  # noqa: E402
+import json  # noqa: E402
+from http.server import ThreadingHTTPServer  # noqa: E402
+srv = ThreadingHTTPServer(("127.0.0.1", 0), capture_server.Handler)
+capture_server.PORT = srv.server_address[1]
+import threading  # noqa: E402
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+
+
+def post(headers, name):
+    c = http.client.HTTPConnection("127.0.0.1", capture_server.PORT, timeout=10)
+    c.request("POST", "/save", json.dumps({"name": name, **sample}), headers)
+    r = c.getresponse()
+    return r.status, json.loads(r.read())
+
+
+good = {"Content-Type": "application/json", "X-Capture-Key": capture_server.KEY, "Host": f"localhost:{capture_server.PORT}"}
+for bad, why in (({**good, "X-Capture-Key": ""}, "no key"), ({**good, "Content-Type": "text/plain"}, "not JSON"),
+                 ({**good, "Host": f"evil.example:{capture_server.PORT}"}, "rebound host"),
+                 ({**good, "X-Capture-Key": "x" * len(capture_server.KEY)}, "wrong key")):
+    assert post(bad, "zz-nope")[0] == 403, why
+assert not (tmp / "zz-nope-strokes.npy").exists()
+assert post(good, "zz-ok") == (200, {"ok": True, "style": "zz-ok"})
+srv.shutdown()
 
 # 2. G-code: travel only with the pen up; every pen-down point is on the bed and on the paper
 #    where the paper is during that pass; pauses come in the expected order.
@@ -212,6 +246,22 @@ try:
     raise AssertionError("move into the P1 cutter corner accepted")
 except write.WriteError:
     pass
+# ...nor cut through it on a straight line between two safe points: (10,30) -> (20,20) passes (15,25).
+h = p1["paper"]["height"]
+at = lambda x, y: [x, h - y]  # nozzle position -> page point (paper at 0,0, no pen offset)
+p1["printer"]["offset_x"] = p1["printer"]["offset_y"] = 0.0
+g = write.to_gcode([(0, [np.array([at(30, 40), at(10, 30)]), np.array([at(20, 20), at(40, 20)])], None)], p1, ["t"])
+g0s = [ln.split(" F")[0] for ln in g.splitlines() if ln.startswith("G0")]
+assert g0s[-2:] in (["G0 X10.00 Y20.00", "G0 X20.00 Y20.00"], ["G0 X20.00 Y30.00", "G0 X20.00 Y20.00"]), g0s  # around a corner
+try:
+    write.to_gcode([(0, [np.array([at(10, 30), at(20, 20)])], None)], p1, ["t"])  # a drawn line can't go around
+    raise AssertionError("a drawn line through the P1 cutter corner accepted")
+except write.WriteError:
+    pass
+# Custom (non-Bambu) printers: G4 P<ms> pauses, which Klipper also waits on (it ignores G4 S), and no G21.
+cu = write.load_config(app.set_values(src, {("printer", "model"): '"Custom"'}))
+g = write.to_gcode(write.plan_passes(write.render("hello", cu, 1)[0], cu), cu, ["t"])
+assert "G4 S" not in g and "G21" not in g and f"G4 P{round(cu['printer']['paper_pause_s'] * 1000)}" in g, g[:400]
 # Text edge cases: overlong words are refused; tabs separate words; '...' keeps its dots.
 for txt in ["x" * 26, "W" * 30]:
     try:

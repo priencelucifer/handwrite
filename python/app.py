@@ -455,9 +455,11 @@ class App:
         if not self.phone_url:
             try:
                 self.phone_url = capture_server.start()
-            except OSError:  # port busy: the capture server is already running elsewhere
-                self.phone_url = f"http://{capture_server.lan_ip()}:{capture_server.PORT}"
-        webbrowser.open(f"http://localhost:{capture_server.PORT}")
+            except OSError:  # port busy: something else (maybe another copy of this app) holds it; its key isn't ours
+                messagebox.showerror("Add my handwriting", f"Port {capture_server.PORT} is already in use. Close the "
+                                     "other copy of this app (or whatever uses that port) and try again.", parent=self.root)
+                return
+        webbrowser.open(f"http://localhost:{capture_server.PORT}/?k={capture_server.KEY}")
         messagebox.showinfo("Add my handwriting", (
             "The writing page opened in your browser. You can write there with a pen or touchscreen, "
             f"or on your phone (same Wi-Fi) open:\n\n{self.phone_url}\n\n"

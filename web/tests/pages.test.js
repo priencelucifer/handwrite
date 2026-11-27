@@ -58,3 +58,28 @@ test("every page closes each tag it opens, in order", () => {
   assert.deepEqual(tagProblems("<ul><li>a<li>b</ul>"), ["line 1: <li> is never closed (</ul> on line 1 comes first)", "line 1: <li> is never closed (</ul> on line 1 comes first)"]);
   assert.deepEqual(tagProblems("<p>a</p></div>"), ["line 1: </div> closes nothing"]);
 });
+
+// moved.js in a fake browser: the old address passes on only this browser's own saved keys, never a #moved= from the link
+function runMoved({ host, hash = "", referrer = "", stored = {} }) {
+  const vm = require("vm"), store = new Map(Object.entries(stored));
+  let to = null;
+  const location = { hostname: host, pathname: "/app", search: "", hash, replace: u => { to = u; } };
+  vm.runInNewContext(read("moved.js"), { location, document: { referrer, documentElement: { style: {} } }, history: { replaceState() {} },
+    localStorage: { getItem: k => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)) } });
+  return { to, store };
+}
+
+test("moved.js: a link can't plant settings through an old address", () => {
+  const planted = "#moved=" + encodeURIComponent(JSON.stringify({ "hw.settings": '{"printer":{"model":"Custom"}}' }));
+  // nothing saved at the old address: the link's #moved= is dropped on the way, a normal #anchor is kept
+  assert.equal(runMoved({ host: "www.handplot.org", hash: planted }).to, "https://handplot.org/app");
+  assert.equal(runMoved({ host: "www.handplot.org", hash: "#printers" }).to, "https://handplot.org/app#printers");
+  // this browser's own saved keys still move
+  const own = runMoved({ host: "www.handplot.org", hash: planted, stored: { "hw.toured": "true" } }).to;
+  assert.equal(own, "https://handplot.org/app#moved=" + encodeURIComponent(JSON.stringify({ "hw.toured": "true" })));
+  // at handplot.org: only from an old address, only the keys it sends, never over what is already there
+  const home = h => runMoved({ host: "handplot.org", hash: "#moved=" + encodeURIComponent(JSON.stringify(h)), referrer: "https://www.handplot.org/" }).store;
+  assert.equal(home({ "hw.toured": "true" }).get("hw.toured"), "true");
+  assert.equal(home({ "hw.other": "x" }).has("hw.other"), false);
+  assert.equal(runMoved({ host: "handplot.org", hash: "#moved=" + encodeURIComponent('{"hw.toured":"true"}'), referrer: "https://evil.example/" }).store.size, 0);
+});

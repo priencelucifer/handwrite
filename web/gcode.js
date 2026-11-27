@@ -1193,6 +1193,17 @@
   }
 
   /** [xmin, ymin, xmax, ymax] over strokes; NaN if any coordinate is not finite. */
+  // Does the straight line a->b touch the rectangle k = [x0, y0, x1, y1] (edges included)? Liang-Barsky clipping.
+  function crosses([ax, ay], [bx, by], [x0, y0, x1, y1]) {
+    let t0 = 0, t1 = 1;
+    for (const [p, q] of [[ax - bx, ax - x0], [bx - ax, x1 - ax], [ay - by, ay - y0], [by - ay, y1 - ay]]) {
+      if (p === 0) { if (q < 0) return false; continue; }
+      const r = q / p;
+      if (p < 0) { if (r > t1) return false; t0 = Math.max(t0, r); } else { if (r < t0) return false; t1 = Math.min(t1, r); }
+    }
+    return t0 <= t1;
+  }
+
   function extent(strokes) {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const s of strokes) for (const [x, y] of s) {
@@ -1262,12 +1273,22 @@
     if (book.length > 1 && book.some(ps => ps.some(s => s.strokes.some(st => st.pen === PEN2))))
       throw new WriteError("A second pen can't be used with all pages in one file. Save the pages one by one, or remove the *second pen* marks.");
     const f = v => v.toFixed(2), i = v => String(Math.round(v)); // pauses and feeds as whole numbers
-    const xy = (pt, shift) => {
-      const x = p.x + pt[0] - pr.offset_x, y = p.y + shift + p.height - pt[1] - pr.offset_y;
-      // Final guard on every move: inside the bed, outside every keep-out (NaN fails too). Then the printer's own coordinates.
-      if (!(x >= 0 && x <= pr.bed_x && y >= 0 && y <= pr.bed_y) || pr.keepouts.some(k => x >= k[0] && x <= k[2] && y >= k[1] && y <= k[3]))
-        throw new WriteError(`Refusing a move to X${f(x + ox)} Y${f(y + oy)}: outside this printer's safe area. Move the paper or check the pen offset.`);
-      return `X${f(x + ox)} Y${f(y + oy)}`;
+    // Final guard on every move: the point inside the bed and outside every keep-out (NaN fails too), and the straight line
+    // from the last point written must not pass through a keep-out either (a corner keep-out leaves the safe area non-convex).
+    const safe = ([x, y]) => x >= 0 && x <= pr.bed_x && y >= 0 && y <= pr.bed_y && !pr.keepouts.some(k => x >= k[0] && x <= k[2] && y >= k[1] && y <= k[3]);
+    const cuts = (a, b) => pr.keepouts.some(k => crosses(a, b, k));
+    const pos = (pt, shift) => [p.x + pt[0] - pr.offset_x, p.y + shift + p.height - pt[1] - pr.offset_y];
+    const refuse = ([x, y]) => new WriteError(`Refusing a move to X${f(x + ox)} Y${f(y + oy)}: outside this printer's safe area. Move the paper or check the pen offset.`);
+    let at = null; // the nozzle's last written XY on the bed (null right after homing: the firmware's own position)
+    const put = q => { if (!safe(q)) throw refuse(q); at = q; return `X${f(q[0] + ox)} Y${f(q[1] + oy)}`; };
+    const xy = (pt, shift) => { const q = pos(pt, shift); if (safe(q) && at && cuts(at, q)) throw refuse(q); return put(q); };
+    // a pen-up travel: straight when that is clear, else around the keep-out by one corner (an L), else refused
+    const g0 = (pt, shift, feed = travel) => {
+      const q = pos(pt, shift);
+      if (!safe(q) || !at || !cuts(at, q)) return [`G0 ${put(q)} ${feed}`];
+      const via = [[at[0], q[1]], [q[0], at[1]]].find(w => safe(w) && !cuts(at, w) && !cuts(w, q));
+      if (!via) throw refuse(q);
+      return [`G0 ${put(via)} ${feed}`, `G0 ${put(q)} ${feed}`];
     };
     const wait = s => (pr.dialect === "bambu" ? `G4 S${i(s)}` : `G4 P${i(s * 1000)}`); // Klipper reads only P (ms)
     const z = (h, feed = pr.z_feed) => `G1 Z${f(h)} F${i(feed)}`;
@@ -1292,8 +1313,8 @@
       out.push("; REACH CHECK, no paper: after homing the head visits the written points nearest the four corners of this page's",
         `; writing, at pen-up height, slowly, and waits ${REACH_WAIT_S} s at each. Watch that the pen holder clears the bed clips, wiper and frame.`,
         "G90", ...(pr.dialect === "bambu" ? ["G21"] : []), home, "M104 S0", z(pr.z_draw + CLEARANCE),
-        `G0 ${xy(corners[0][0].pt, corners[0][0].shift)} ${travel}`, z(pr.z_lift)); // every point through the same guard
-      for (const [q, name] of corners) out.push(`; ${name}`, `G0 ${xy(q.pt, q.shift)} F${REACH_FEED}`, wait(REACH_WAIT_S));
+        ...g0(corners[0][0].pt, corners[0][0].shift), z(pr.z_lift)); // every point through the same guard
+      for (const [q, name] of corners) out.push(`; ${name}`, ...g0(q.pt, q.shift, `F${REACH_FEED}`), wait(REACH_WAIT_S));
       out.push(`G1 Z${f(pr.z_lift + 10)} F${i(pr.z_feed)}`);
       return out.join("\n") + "\n";
     }
@@ -1334,10 +1355,10 @@
     if (steps.length) out.push(probes
       ? "; LEVEL THE BED, the pen still out: the cold nozzle (or the printer's probe) touches the plate here and there, and the head follows the bed from now on"
       : "; BED LEVELLING: the levelling saved in the printer, on at every height, so the head follows the bed", ...steps);
-    out.push(z(pr.z_draw + CLEARANCE), `G0 ${xy(order(passes[0])[0][0], 0)} ${travel}`,
+    out.push(z(pr.z_draw + CLEARANCE), ...g0(order(passes[0])[0][0], 0),
       "; place the paper: the first letter goes right under the pen holder", ...sound("pause"),
       ...(pr.wait_resume && ownPause ? ["; then resume the print on the printer: it may park the head meanwhile, and both heaters go off again after",
-        ownPause, "M104 S0", "M140 S0", z(pr.z_draw + CLEARANCE), `G0 ${xy(order(passes[0])[0][0], 0)} ${travel}`] : [wait(pr.paper_pause_s)]),
+        ownPause, "M104 S0", "M140 S0", z(pr.z_draw + CLEARANCE), ...g0(order(passes[0])[0][0], 0)] : [wait(pr.paper_pause_s)]),
       ...sound("resume"), touch, "; attach the pen: slide it down until it touches the paper, then clamp it", ...sound("pause"),
       wait(pr.pen_pause_s), up, ...sound("resume")); // resume tune only once the pen is lifted off the paper
     book.forEach((passes, pg) => {
@@ -1345,27 +1366,27 @@
         const next = order(passes[0])[0][0], nx = p.x + next[0] - pr.offset_x; // the nozzle over the next page's first letter
         const by = Math.max(bedY(next, 0), pr.bed_y - Math.max(0, pr.offset_y)); // as far back as the pen stays over the plate
         const back = pr.keepouts.some(k => nx >= k[0] && nx <= k[2] && by >= k[1] && by <= k[3]) ? [] // else stay over the next first letter
-          : [`G0 ${xy([next[0], p.y + p.height - pr.offset_y - by], 0)} ${travel}`];
+          : g0([next[0], p.y + p.height - pr.offset_y - by], 0);
         out.push(z(Math.max(pr.z_draw + CLEARANCE, pr.z_lift + dz)), ...back,
           `; PAGE ${pg + 1} of ${book.length}: take the written page out (the pen stays clamped) and put a new sheet exactly where it was, tape it down`,
           pr.pause ? "; then resume the print on the printer: it may park the head meanwhile, and both heaters go off again after"
             : `; within ${i(pr.page_pause_s)} s (Printer settings: Between pages)`,
           ...sound("finish"), ...(pr.pause ? [pr.pause, "M104 S0", "M140 S0"] : [wait(pr.page_pause_s)]), ...sound("resume"),
-          `G0 ${xy(next, 0)} ${travel}`, up);
+          ...g0(next, 0), up);
       }
       passes.forEach((ps, k) => {
         out.push(`; PASS ${k + 1} of ${passes.length}: paper slid ${ps.shift} mm toward the back`);
         if (ps.hover) out.push(z(Math.max(pr.z_lift + dz, pr.z_draw + SLIDE_HOVER)), // clear of wet ink
-          `G0 ${xy(ps.hover, ps.shift)} ${travel}`,
+          ...g0(ps.hover, ps.shift),
           `; slide the paper ${ps.shift - passes[k - 1].shift} mm toward the back until the last mark written is right under the pen`,
           ...sound("pause"), wait(pr.shift_pause_s), ...sound("resume"), up);
         for (const s of order(ps)) {
           // Pen change, like the start: head well up while pen 1 comes out, then down to the writing height for pen 2.
           // The only tune plays with the head up, never with a pen on the paper.
-          if (s === firstPen2) out.push(z(Math.max(pr.z_draw + CLEARANCE, pr.z_lift + dz)), `G0 ${xy(s[0], ps.shift)} ${travel}`,
+          if (s === firstPen2) out.push(z(Math.max(pr.z_draw + CLEARANCE, pr.z_lift + dz)), ...g0(s[0], ps.shift),
             "; PEN CHANGE: take pen 1 out of the holder", ...sound("pause"), wait(pr.pen_pause_s),
             pressed(s[0], ps.shift), "; put pen 2 in: slide it down until it touches the paper, then clamp it", wait(pr.pen_pause_s), up, ...sound("resume"));
-          out.push(`G0 ${xy(s[0], ps.shift)} ${travel}`, down(s[0], ps.shift), ...settle);
+          out.push(...g0(s[0], ps.shift), down(s[0], ps.shift), ...settle);
           const feed = Math.min(12000, pr.draw_feed * (0.85 + 0.3 * frac(++strokeNo))); // a hand's speed varies stroke to stroke
           for (let j = 1; j < s.length; j++) out.push(`G1 ${xy(s[j], ps.shift)}` + (j === 1 ? ` F${i(feed)}` : ""));
           out.push(up, ...settle);

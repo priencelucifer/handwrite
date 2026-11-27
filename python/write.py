@@ -250,6 +250,26 @@ def check_bounds(strokes, cfg):
                          "Check the printer, paper position and pen offset.")
 
 
+def crosses(a, b, k):
+    """Does the straight line a->b touch the rectangle k = (x0, y0, x1, y1), edges included? Liang-Barsky clipping."""
+    t0, t1 = 0.0, 1.0
+    for p, q in ((a[0] - b[0], a[0] - k[0]), (b[0] - a[0], k[2] - a[0]), (a[1] - b[1], a[1] - k[1]), (b[1] - a[1], k[3] - a[1])):
+        if p == 0:
+            if q < 0:
+                return False
+            continue
+        r = q / p
+        if p < 0:
+            if r > t1:
+                return False
+            t0 = max(t0, r)
+        else:
+            if r < t0:
+                return False
+            t1 = min(t1, r)
+    return t0 <= t1
+
+
 def to_gcode(passes, cfg, header):
     """BambuPlot-style G-code (plain .gcode, known to run on the A1), with pauses: place the paper,
     attach the pen, and slide the paper between passes. Only G4 pauses, which BambuPlot has proven."""
@@ -258,39 +278,68 @@ def to_gcode(passes, cfg, header):
 
     ko = pr["keepout"]
 
-    def xy(pt, shift):  # page mm (y down from top edge) -> nozzle position on the bed (Y up from front)
-        x = p["x"] + pt[0] - pr["offset_x"]
-        y = p["y"] + shift + p["height"] - pt[1] - pr["offset_y"]
-        # Final guard on the exact numbers written: inside the bed, outside any keep-out (NaN fails too).
-        if not (0 <= x <= pr["bed_x"] and 0 <= y <= pr["bed_y"]) or (ko and ko[0] <= x <= ko[2] and ko[1] <= y <= ko[3]):
-            raise WriteError(f"Refusing a move to X{x:.2f} Y{y:.2f}: outside this printer's safe area. "
-                             "Move the paper or check the pen offset.")
-        return f"X{x:.2f} Y{y:.2f}"
+    def pos(pt, shift):  # page mm (y down from top edge) -> nozzle position on the bed (Y up from front)
+        return (p["x"] + pt[0] - pr["offset_x"], p["y"] + shift + p["height"] - pt[1] - pr["offset_y"])
+
+    def safe(q):  # inside the bed, outside the keep-out (NaN fails too)
+        x, y = q
+        return 0 <= x <= pr["bed_x"] and 0 <= y <= pr["bed_y"] and not (ko and ko[0] <= x <= ko[2] and ko[1] <= y <= ko[3])
+
+    def refuse(q):
+        return WriteError(f"Refusing a move to X{q[0]:.2f} Y{q[1]:.2f}: outside this printer's safe area. "
+                          "Move the paper or check the pen offset.")
+
+    at = [None]  # the nozzle's last written XY (None right after homing); a corner keep-out leaves a non-convex safe area,
+                 # so the straight line from there must stay out of it too, not just the point
+
+    def put(q):
+        if not safe(q):
+            raise refuse(q)
+        at[0] = q
+        return f"X{q[0]:.2f} Y{q[1]:.2f}"
+
+    def xy(pt, shift):  # a drawn line: refused if it cuts the keep-out
+        q = pos(pt, shift)
+        if safe(q) and at[0] and ko and crosses(at[0], q, ko):
+            raise refuse(q)
+        return put(q)
+
+    def g0(pt, shift):  # a pen-up travel: straight when clear, else around the keep-out by one corner, else refused
+        q, a, f = pos(pt, shift), at[0], f"F{round(pr['travel_feed'])}"
+        if not safe(q) or not a or not ko or not crosses(a, q, ko):
+            return [f"G0 {put(q)} {f}"]
+        for w in ((a[0], q[1]), (q[0], a[1])):
+            if safe(w) and not crosses(a, w, ko) and not crosses(w, q, ko):
+                return [f"G0 {put(w)} {f}", f"G0 {put(q)} {f}"]
+        raise refuse(q)
+
+    # Bambu firmware waits on G4 S<seconds>; others (Klipper) read only G4 P<ms> and would not wait at all on S
+    wait = (lambda sec: f"G4 S{round(sec)}") if pr["model"].startswith("Bambu") else (lambda sec: f"G4 P{round(sec * 1000)}")
 
     up = f"G1 Z{pr['z_lift']:.2f} F{feed}"
     down = f"G1 Z{pr['z_draw']:.2f} F{feed}"
     settle = [f"G4 P{round(pr['settle_ms'])}"] if pr["settle_ms"] >= 1 else []
     out = [f"; {line}" for line in header]
     out.append("; BEFORE STARTING: take the pen out of the holder. Homing touches the nozzle to the plate.")
-    out += ["G90", "G21", "G28"]  # always home: every move after this assumes a known position
+    out += ["G90", *(["G21"] if pr["model"].startswith("Bambu") else []), "G28"]  # always home: every move after this assumes a known position
     out += [f"G1 Z{pr['z_draw'] + CLEARANCE:.2f} F{feed}",
-            f"G0 {xy(passes[0][1][0][0], 0)} F{round(pr['travel_feed'])}",
+            *g0(passes[0][1][0][0], 0),
             "; place the paper: the first letter goes right under the pen holder",
-            f"G4 S{round(pr['paper_pause_s'])}",
+            wait(pr['paper_pause_s']),
             down,
             "; attach the pen: slide it down until it touches the paper, then clamp it",
-            f"G4 S{round(pr['pen_pause_s'])}",
+            wait(pr['pen_pause_s']),
             up]
     for k, (shift, strokes, hover) in enumerate(passes):
         out.append(f"; PASS {k + 1} of {len(passes)}: paper slid {shift} mm toward the back")
         if hover is not None:
             out += [f"G1 Z{max(pr['z_lift'], pr['z_draw'] + SLIDE_HOVER):.2f} F{feed}",  # clear of wet ink while paper is handled
-                    f"G0 {xy(hover, shift)} F{round(pr['travel_feed'])}",
+                    *g0(hover, shift),
                     f"; slide the paper {shift - passes[k - 1][0]} mm toward the back until the last mark "
                     "written is right under the pen",
-                    f"G4 S{round(pr['shift_pause_s'])}", up]
+                    wait(pr['shift_pause_s']), up]
         for s in strokes:
-            out.append(f"G0 {xy(s[0], shift)} F{round(pr['travel_feed'])}")
+            out += g0(s[0], shift)
             out += [down, *settle]
             out += [f"G1 {xy(pt, shift)} F{round(pr['draw_feed'])}" if i == 0 else f"G1 {xy(pt, shift)}"
                     for i, pt in enumerate(s[1:])]
