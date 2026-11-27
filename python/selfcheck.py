@@ -82,7 +82,8 @@ def check_gcode(gcode, cfg):
     pr, p = cfg["printer"], cfg["paper"]
     cmds = [ln for ln in gcode.splitlines() if not ln.startswith(";")]
     i = cmds.index("G28")
-    start = [c.split(" F")[0] for c in cmds[i:i + 8]]
+    assert cmds[i + 1:i + 3] == ["M104 S0", "M140 S0"], cmds[i:i + 3]  # heaters off right after homing
+    start = [c.split(" F")[0] for c in [cmds[i], *cmds[i + 3:i + 10]]]
     zd, zl = pr["z_draw"], pr["z_lift"]
     assert start[1] == f"G1 Z{zd + write.CLEARANCE:.2f}" and start[2].startswith("G0 X"), start
     assert start[3:7] == [f"G4 S{pr['paper_pause_s']}", f"G1 Z{zd:.2f}", f"G4 S{pr['pen_pause_s']}", f"G1 Z{zl:.2f}"], start
@@ -278,4 +279,6 @@ two = write.plan_passes(write.render("\n".join(["line"] * 33), a4, 1)[0], a4)
 assert len(two) == 2, len(two)
 g = write.to_gcode(two, a4, ["t"])
 assert "G28" in g and "take the pen out" in g and f"G1 Z{max(a4['printer']['z_lift'], a4['printer']['z_draw'] + write.SLIDE_HOVER):.2f}" in g
+g = write.to_gcode(two, a4, ["style\nG1 Z0", "x\u2028M104 S250"])  # a header can never add a command line
+assert not any(ln.startswith(("G1 Z0", "M104 S250")) for ln in g.splitlines()), g[:200]
 print("safety regressions OK")

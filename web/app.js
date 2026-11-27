@@ -39,7 +39,7 @@
   { // older saves named the 13 originals "9" or "p:9"
     const st = String(state.settings.writing.style), old = /^(?:p:)?(d+)$/.exec(st);
     if (old) state.settings.writing.style = `s:everyday-${+old[1] + 1}`;
-    if (!state.settings.writing.style.startsWith("s:")) state.settings.writing.style = "s:neat-1";
+    if (!String(state.settings.writing.style).startsWith("s:")) state.settings.writing.style = "s:neat-1";
   }
 
   function mergeSettings(saved) {
@@ -380,7 +380,7 @@
     const t = eta(v), all = n > 1 ? eta(allPagesTime(v.cfg, state.view.pages, true)) : null;
     $("summary").innerHTML = (all ? `⏱ Page ${state.page + 1}: about <b>${t.dur}</b> · all ${n} pages in one file: about <b>${all.dur}</b> (plus changing paper)<br>`
       : `⏱ Writing takes about <b>${t.dur}</b> · done around <b>${t.at}</b> if you start now<br>`) +
-      `${v.cfg.printer.model} · ${v.cfg.paper.size} ${v.cfg.paper.orientation}` +
+      escapeHtml(`${v.cfg.printer.model} · ${v.cfg.paper.size} ${v.cfg.paper.orientation}`) +
       (v.passes.length > 1 ? `<br>${escapeHtml(G.passNote(v.passes))}` : "");
   }
   const escapeHtml = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));

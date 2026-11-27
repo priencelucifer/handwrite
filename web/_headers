@@ -1,0 +1,4 @@
+# Cloudflare Pages response headers (this file is not served). No other site may show these pages in a frame.
+/*
+  X-Frame-Options: DENY
+  Content-Security-Policy: frame-ancestors 'none'

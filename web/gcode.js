@@ -36,6 +36,10 @@
       const names = [];
       for (const [name, [x0, y0, x1, y1, z, , keep, pause, plate = [x0, y0, x1, y1]]] of Object.entries(list)) {
         if (Object.hasOwn(PRINTERS, name)) continue;
+        // data that can't be a real printer is left out (fails closed), never used to place a move
+        const real = v => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= 1000;
+        if (![x0, y0, x1, y1, ...plate].every(real) || !(Number.isFinite(z) && z > 0) || !(x1 > x0 && y1 > y0) || !Array.isArray(keep)
+          || !keep.every(k => Array.isArray(k) && k.length === 4 && k.every(real))) continue;
         PRINTERS[name] = [x1 - x0, y1 - y0, Math.min(z, 1000) /* our moves stay low anyway */, keep.map(([a, b, c, d]) => [a - x0, b - y0, c - x0, d - y0]),
           [x0, y0], "generic", [x0 - plate[0], y0 - plate[1], plate[2] - x1, plate[3] - y1], pause];
         names.push(name);
@@ -1297,7 +1301,7 @@
     const travel = `F${i(pr.travel_feed)}`;
     let strokeNo = 0;
     const frac = n => (Math.imul(n, 0x9e3779b1) >>> 0) / 4294967296; // deterministic 0..1 per stroke
-    const oneLine = h => Array.from(String(h), c => (c.codePointAt(0) < 32 || c.codePointAt(0) === 0x2028 || c.codePointAt(0) === 0x2029 ? " " : c)).join("");
+    const oneLine = h => Array.from(String(h), c => (c.codePointAt(0) < 32 || c.codePointAt(0) === 0x7f || c.codePointAt(0) === 0x85 || c.codePointAt(0) === 0x2028 || c.codePointAt(0) === 0x2029 ? " " : c)).join("");
     const out = header.map(h => "; " + oneLine(h)); // a header can never add a command line
     if (dz) out.push(`; DRY RUN: the pen is clamped as usual, then every stroke is drawn ${DRY_RUN_LIFT} mm above the paper`);
     const how = !opts.reach && pr.level ? LEVEL_PRINTERS.get(pr.model) : undefined, probes = how && !LEVEL_SAVED.has(how);

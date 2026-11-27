@@ -319,9 +319,11 @@ def to_gcode(passes, cfg, header):
     up = f"G1 Z{pr['z_lift']:.2f} F{feed}"
     down = f"G1 Z{pr['z_draw']:.2f} F{feed}"
     settle = [f"G4 P{round(pr['settle_ms'])}"] if pr["settle_ms"] >= 1 else []
-    out = [f"; {line}" for line in header]
+    # a header can never add a command line: control characters and line separators become spaces
+    out = ["; " + "".join(" " if ord(c) < 32 or ord(c) in (0x7F, 0x85, 0x2028, 0x2029) else c for c in str(line)) for line in header]
     out.append("; BEFORE STARTING: take the pen out of the holder. Homing touches the nozzle to the plate.")
-    out += ["G90", *(["G21"] if pr["model"].startswith("Bambu") else []), "G28"]  # always home: every move after this assumes a known position
+    out += ["G90", *(["G21"] if pr["model"].startswith("Bambu") else []), "G28",  # always home: every move after this assumes a known position
+            "M104 S0", "M140 S0"]  # heaters off: nothing here needs heat, and the pen holder sits next to the hotend
     out += [f"G1 Z{pr['z_draw'] + CLEARANCE:.2f} F{feed}",
             *g0(passes[0][1][0][0], 0),
             "; place the paper: the first letter goes right under the pen holder",
