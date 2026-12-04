@@ -165,6 +165,17 @@ test("accents: the plain word written once more, with the mark over (or for ç u
   }
 });
 
+test("i and j dots: every one there, over the word, not off past its end (styles 2 and 11 put them there or left them out)", () => {
+  const speck = st => { const xs = st.map(p => p[0]), ys = st.map(p => p[1]);
+    return st.length <= 30 && Math.min(...ys) >= 0.95 && Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) <= 0.4; };
+  for (const s of [2, 11, 9]) for (let seed = 1; seed <= 3; seed++) for (const w of ["jour", "bien", "Gilles", "winter"]) {
+    const ink = hand(s).word(w, seed, 1.75), where = `preset ${s} seed ${seed} ${w}`;
+    const dots = ink.filter(speck), end = Math.max(...ink.filter(st => !speck(st)).flat().map(p => p[0]));
+    assert.ok(dots.length >= 1, `${where}: dotted`);
+    assert.ok(dots.every(st => st.every(p => p[0] < end)), `${where}: no dot past the word's end`);
+  }
+});
+
 test("word() output is sane for all 13 presets and as wide as model.py writes", t => {
   const js = [], py = FIX.words.flatMap(w => w.py_width_per_char).sort((a, b) => a - b);
   FIX.words.forEach(({ style, word }, seed) => {

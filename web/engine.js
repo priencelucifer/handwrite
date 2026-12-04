@@ -416,15 +416,14 @@
     tilde: [Array.from({ length: 9 }, (_, i) => [-0.29 + 0.0725 * i, 0.08 + 0.085 * Math.sin(Math.PI * i / 4)])],
     ring: [Array.from({ length: 11 }, (_, i) => [0.13 * Math.sin(2 * Math.PI * i / 10 + 0.4), 0.15 + 0.13 * Math.cos(2 * Math.PI * i / 10 + 0.4)])],
     cedilla: [[[0, 0.02], [0.03, -0.16], [0.16, -0.22], [0.14, -0.35], [-0.08, -0.4]]],
+    dot: [[[-0.02, 0.02], [0.02, 0]]], // an i's or j's, where the model left it out
   };
   const MARK_CLEAR = 0.16; // x-heights an accent keeps from the letters' ink (a t's bar, an l): it goes up until it does
+  const TAG_LAG = 3; // model steps the pen trails the attention by: a point belongs to the letter looked at 3 steps before
 
-  /** A word's ink with its accents added: each over the letter it belongs to (where the model was looking while it
-   *  wrote that letter), leaning with the hand, a little different each time for the seed. An i under an accent loses
-   *  its dot. tagged: the letter index of each point of ink; marks: [{i, kind, cap, base}]; n: letters in the word. */
-  function addMarks(ink, tagged, marks, n, seed) {
-    if (!ink.length) return ink;
-    const rng = makeRng((seed ^ 0x2c1b3c6d) >>> 0), N = () => Math.max(-2, Math.min(2, rng.normal()));
+  /** Where a word's letters stand: from the letter the model was looking at as each point was written (tagged, per
+   *  stroke). Measured upright, with the hand's slant taken out. */
+  function letterPlaces(ink, tagged, n) {
     let lean = 0, len = 0, x0 = Infinity, x1 = -Infinity;
     for (const st of ink) for (let i = 0; i < st.length; i++) {
       x0 = Math.min(x0, st[i][0]); x1 = Math.max(x1, st[i][0]);
@@ -433,28 +432,74 @@
       if (Math.abs(dy) > 2 * Math.abs(dx)) { lean += dx / dy * l; len += l; }
     }
     const slant = len ? Math.min(Math.max(lean / len, -0.3), 0.45) : 0.15; // sideways lean per unit of height
+    const pts = [], tags = [];
+    ink.forEach((st, s) => st.forEach((p, j) => { pts.push(p); tags.push(tagged[s][j]); }));
+    const upright = p => p[0] - slant * p[1];
+    return {
+      slant, upright,
+      // the letter's middle: the median of its points, its first ones left out (mostly the join from the letter before).
+      // (Checked against where the model puts its own i and j dots: within a third of a letter 96% of the time.) A cedilla
+      // hangs from the middle of the c, between its back and the tip of its top arc (its curve's bottom is often the join
+      // to the next letter). A letter the model gave no points to goes by its place in the word.
+      mid(i, cedilla = false) {
+        if (cedilla) {
+          const up = pts.filter((_, j) => tags[j] === i).map(upright);
+          if (up.length >= 3) return (Math.min(...up) + Math.max(...up)) / 2;
+        }
+        const late = pts.filter((_, j) => j >= TAG_LAG && tags[j - TAG_LAG] === i);
+        const xs = late.slice(Math.floor(late.length * 0.3)).map(upright).sort((a, b) => a - b);
+        return xs.length >= 3 ? xs[xs.length >> 1] : x0 + (x1 - x0) * (i + 0.5) / n;
+      },
+      top(i) { const ys = pts.filter((_, j) => tags[j] === i).map(p => p[1]); return ys.length ? Math.max(...ys) : null; },
+    };
+  }
+
+  // a dot-sized mark above the x-height: an i's or j's dot (or an apostrophe, or a short t-bar)
+  const isSpeck = st => { const xs = st.map(p => p[0]), ys = st.map(p => p[1]);
+    return st.length <= 30 && Math.min(...ys) >= 0.95 && Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) <= 0.4; };
+  const DOT_NEAR = 1; // x-heights: a speck this close to an i or j is taken as its dot (or as the mark of a letter near it)
+
+  /** Some hands dot an i or j far off to the right of the word, or not at all. A speck well away from every letter that
+   *  has one (i, j, t, f, an apostrophe) is moved over an undotted i or j; returns the ink and the letters still without
+   *  a dot, for addMarks to dot. skip: letters that get an accent instead (their dot goes then). */
+  function placeDots(ink, tagged, word, skip) {
+    const need = [], owners = [];
+    for (let i = 0; i < word.length; i++) {
+      if ("ijtf'\"".includes(word[i])) owners.push(i);
+      if ("ij".includes(word[i]) && !skip.has(i)) need.push(i);
+    }
+    if (!need.length || !ink.length) return { ink, undotted: [] };
+    const L = letterPlaces(ink, tagged, word.length), mids = new Map(owners.map(i => [i, L.mid(i)]));
+    const specks = ink.map((st, s) => isSpeck(st) ? { s, x: st.reduce((a, p) => a + L.upright(p), 0) / st.length } : null).filter(Boolean);
+    const stray = specks.filter(k => owners.every(i => Math.abs(k.x - mids.get(i)) > DOT_NEAR)).sort((a, b) => a.x - b.x);
+    const out = ink.slice(), undotted = [];
+    for (const i of need) {
+      if (specks.some(k => Math.abs(k.x - mids.get(i)) <= DOT_NEAR)) continue; // dotted, near enough
+      const k = stray.shift();
+      if (!k) { undotted.push(i); continue; }
+      const dx = mids.get(i) - k.x;
+      out[k.s] = ink[k.s].map(([x, y]) => [x + dx, y]);
+    }
+    return { ink: out, undotted };
+  }
+
+  /** A word's ink with its accents added: each over the letter it belongs to (where the model was looking while it
+   *  wrote that letter), leaning with the hand, a little different each time for the seed. An i under an accent loses
+   *  its dot. tagged: the letter index of each point of ink; marks: [{i, kind, cap, base}]; n: letters in the word. */
+  function addMarks(ink, tagged, marks, n, seed) {
+    if (!ink.length) return ink;
+    const rng = makeRng((seed ^ 0x2c1b3c6d) >>> 0), N = () => Math.max(-2, Math.min(2, rng.normal()));
+    const L = letterPlaces(ink, tagged, n), slant = L.slant;
     let out = ink.slice();
     const added = [];
     for (const m of marks) {
-      const own = [];
-      ink.forEach((st, s) => st.forEach((p, j) => { if (tagged[s][j] === m.i) own.push(p); }));
-      // its first points are mostly the join from the letter before (attention moves on as the join starts)
-      const body = own.slice(Math.floor(own.length * 0.3)), ys = own.map(p => p[1]);
-      const xs = body.map(p => p[0] - slant * p[1]).sort((a, b) => a - b);
-      // where the letter stands, measured upright (slant taken out); a letter the model gave no points to goes by its place
-      // in the word. A cedilla hangs from the middle of the c, between its back and the tip of its top arc (the bottom of
-      // its curve is often written as the join to the next letter).
-      const up = own.map(p => p[0] - slant * p[1]);
-      const mid = m.kind === "cedilla" && own.length >= 3 ? (Math.min(...up) + Math.max(...up)) / 2
-        : xs.length >= 3 ? xs[xs.length >> 1] : x0 + (x1 - x0) * (m.i + 0.5) / n;
-      const top = m.cap ? Math.min(Math.max(ys.length ? Math.max(...ys) : 2, 1.4), 2.8) : Math.min(Math.max(ys.length ? Math.max(...ys) : 1, 0.85), 1.3);
-      if (m.base === "i") { // the dot an accent replaces: a speck above the x-height near this letter
+      const mid = L.mid(m.i, m.kind === "cedilla"), t = L.top(m.i);
+      const top = m.cap ? Math.min(Math.max(t ?? 2, 1.4), 2.8) : Math.min(Math.max(t ?? 1, 0.85), 1.3);
+      if (m.kind !== "dot" && m.base === "i") { // the dot an accent replaces: a speck above the x-height near this letter
         let best = -1, bestD = 0.55;
         out.forEach((st, s) => {
-          const lo = Math.min(...st.map(p => p[1])), hi = Math.max(...st.map(p => p[1]));
-          const w = Math.max(...st.map(p => p[0])) - Math.min(...st.map(p => p[0]));
-          if (st.length > 30 || lo < 0.95 || Math.max(w, hi - lo) > 0.4 || added.includes(st)) return;
-          const d = Math.abs(st.reduce((a, p) => a + p[0] - slant * p[1], 0) / st.length - mid);
+          if (added.includes(st) || !isSpeck(st)) return;
+          const d = Math.abs(st.reduce((a, p) => a + L.upright(p), 0) / st.length - mid);
           if (d < bestD) { bestD = d; best = s; }
         });
         if (best >= 0) out = out.filter((_, s) => s !== best);
@@ -541,9 +586,9 @@
         if (score >= MIN_REL_DWELL) break;
       }
       const keepLead = ".:;'\"".includes(word[0]);
-      if (!marks.length) return this._finish(best.traj, keepLead);
-      const tagged = [];
-      return addMarks(this._finish(best.traj, keepLead, best.tags, tagged), tagged, marks, n, seed);
+      const tagged = [], { ink, undotted } = placeDots(this._finish(best.traj, keepLead, best.tags, tagged), tagged, word, new Set(marks.map(m => m.i)));
+      for (const i of undotted) marks.push({ i, kind: "dot", cap: false, base: word[i] });
+      return marks.length ? addMarks(ink, tagged, marks, n, seed) : ink;
     }
 
     /** Sample a word followed by a filler word. Having somewhere to go next, the model finishes the word the way

@@ -235,9 +235,9 @@ The [`python/`](python/) folder holds the older desktop and command-line version
 ## Limits
 
 - The model writes letters and `! " ' ( ) , - . : ; ?`; the app draws digits, `# < > { } [ ] = + * / \ % & | ^ ~ _ @ $` and
-  capital Q, X and Z itself. In the web app, accented letters (é è ê ë à â ç ï î ô ù û ñ ä ö ü and their capitals) are
-  written with the accent added as a pen stroke of its own; the desktop app still drops accents (é becomes e). Other
-  characters are skipped. The app lists any it skipped.
+  capital Q, X and Z itself. Accented letters (é è ê ë à â ç ï î ô ù û ñ ä ö ü and their capitals) are written with
+  the accent added as a pen stroke of its own, in the web and desktop apps. Other characters are skipped. The app lists
+  any it skipped.
 - A word occasionally comes out garbled. Click **New version** to write the page again.
 
 ## Credits

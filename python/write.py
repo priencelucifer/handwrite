@@ -162,7 +162,7 @@ def render(text, cfg, seed):
     if style not in model.list_styles():
         raise WriteError(f"Unknown style {style!r}. Available: {', '.join(model.list_styles())}")
     validate(cfg)  # again: the app and command line override some values after load_config
-    text, dropped = model.clean_text(text)
+    text, dropped = model.clean_text(text, accents=True)
     lines = layout(text, model.Hand(model.Model(), style), cfg, np.random.default_rng(seed), w["bias"])
     if not lines:
         raise WriteError("Nothing to write.")

@@ -6,6 +6,7 @@ tibordp/kurvengefahr. Forward pass and word-sampling tricks are ported from kurv
 sjvasquez drawing.py, so a primer captured from you looks like the training data.
 """
 import struct
+import unicodedata
 from pathlib import Path
 
 import numpy as np
@@ -38,11 +39,24 @@ for _plain, _accented in {"a": "áàâäãå", "e": "éèêë", "i": "íìîï",
                           "n": "ñ", "c": "ç"}.items():
     SUBST.update(dict.fromkeys(_accented, _plain))
 
+# Accented letters the model writes plain, the accent then added by hand (Hand.word): letter -> (base, mark).
+_MARK_OF = {"́": "acute", "̀": "grave", "̂": "circ", "̈": "dots", "̃": "tilde",
+            "̊": "ring", "̧": "cedilla"}
+ACCENT = {}
+for _cp in range(0xC0, 0x180):
+    _d = unicodedata.normalize("NFD", chr(_cp))
+    if len(_d) == 2 and _d[1] in _MARK_OF and SUBST.get(_d[0], _d[0]) in IDX:
+        ACCENT[chr(_cp)] = (SUBST.get(_d[0], _d[0]), _MARK_OF[_d[1]])
 
-def clean_text(text):
-    """Map text into the model alphabet. Returns (clean, set of dropped chars)."""
+
+def clean_text(text, accents=False):
+    """Map text into the model alphabet (with accents=True accented letters stay, for Hand.word to
+    write). Returns (clean, set of dropped chars)."""
     out, dropped = [], set()
-    for c in text:
+    for c in unicodedata.normalize("NFC", text) if accents else text:
+        if accents and c in ACCENT:
+            out.append(c)
+            continue
         c = " " if c.isspace() and c != "\n" else SUBST.get(c, c)  # tabs etc. still separate words
         if all(ch in IDX and ch != "\x00" for ch in c) or c == "\n":
             out.append(c)
@@ -207,6 +221,147 @@ def _box(traj):
     return a[:, 0].min(), a[:, 0].max(), a[:, 1].min(), a[:, 1].max()
 
 
+# Accent shapes in x-height units (as web/engine.js): u right, v up from where the mark sits, each one or two
+# pen strokes in the order a hand writes them. A cedilla hangs from the baseline.
+MARK_SHAPES = {
+    "acute": [[(0.17, 0.42), (-0.14, 0)]],
+    "grave": [[(-0.16, 0.42), (0.14, 0)]],
+    "circ": [[(-0.26, 0), (0, 0.34), (0.26, 0)]],
+    "dots": [[(-0.17, 0.05), (-0.13, 0.03)], [(0.15, 0.05), (0.19, 0.03)]],
+    "tilde": [[(-0.29 + 0.0725 * i, 0.08 + 0.085 * np.sin(np.pi * i / 4)) for i in range(9)]],
+    "ring": [[(0.13 * np.sin(2 * np.pi * i / 10 + 0.4), 0.15 + 0.13 * np.cos(2 * np.pi * i / 10 + 0.4)) for i in range(11)]],
+    "cedilla": [[(0, 0.02), (0.03, -0.16), (0.16, -0.22), (0.14, -0.35), (-0.08, -0.4)]],
+}
+MARK_SHAPES["dot"] = [[(-0.02, 0.02), (0.02, 0)]]  # an i's or j's, where the model left it out
+MARK_CLEAR = 0.16  # x-heights an accent keeps from the letters' ink: it goes up until it does
+TAG_LAG = 3  # model steps the pen trails the attention by: a point belongs to the letter looked at 3 steps before
+DOT_NEAR = 1.0  # x-heights: a speck this close to an i or j is taken as its dot (or as the mark of a letter near it)
+
+
+class LetterPlaces:
+    """Where a word's letters stand, from the letter the model was looking at as each point was written
+    (tagged, per stroke); measured upright, with the hand's slant taken out."""
+
+    def __init__(self, ink, tagged, n):
+        pts = np.vstack(ink)
+        d = np.diff(np.vstack([np.vstack([s, [np.nan, np.nan]]) for s in ink]), axis=0)
+        d = d[~np.isnan(d).any(1)]
+        up = np.abs(d[:, 1]) > 2 * np.abs(d[:, 0])
+        l = np.hypot(d[up, 0], d[up, 1])
+        self.slant = float(np.clip((d[up, 0] / d[up, 1] * l).sum() / l.sum(), -0.3, 0.45)) if l.sum() else 0.15
+        self.pts, self.tags, self.n = pts, np.concatenate(tagged), n
+        self.x0, self.x1 = pts[:, 0].min(), pts[:, 0].max()
+
+    def upright(self, p):
+        return p[..., 0] - self.slant * p[..., 1]
+
+    def mid(self, i, cedilla=False):
+        """The letter's middle: the median of its points, its first ones left out (mostly the join from the
+        letter before). A cedilla hangs from the middle of the c (its curve's bottom is often the next join)."""
+        if cedilla:
+            up = self.upright(self.pts[self.tags == i])
+            if len(up) >= 3:
+                return (up.min() + up.max()) / 2
+        late = self.pts[TAG_LAG:][self.tags[:-TAG_LAG] == i] if len(self.pts) > TAG_LAG else self.pts[:0]
+        xs = np.sort(self.upright(late[int(len(late) * 0.3):]))
+        return xs[len(xs) // 2] if len(xs) >= 3 else self.x0 + (self.x1 - self.x0) * (i + 0.5) / self.n
+
+    def top(self, i):
+        ys = self.pts[self.tags == i][:, 1]
+        return ys.max() if len(ys) else None
+
+
+def is_speck(s):
+    """A dot-sized mark above the x-height: an i's or j's dot (or an apostrophe, or a short t-bar)."""
+    return len(s) <= 30 and s[:, 1].min() >= 0.95 and np.ptp(s, axis=0).max() <= 0.4
+
+
+def place_dots(ink, tagged, word, skip):
+    """Some hands dot an i or j far off to the right of the word, or not at all. A speck well away from every
+    letter that has one (i, j, t, f, an apostrophe) is moved over an undotted i or j. Returns the ink and the
+    letters still without a dot, for add_marks to dot. skip: letters that get an accent instead."""
+    need = [i for i, c in enumerate(word) if c in "ij" and i not in skip]
+    if not need or not ink:
+        return ink, []
+    L = LetterPlaces(ink, tagged, len(word))
+    mids = {i: L.mid(i) for i, c in enumerate(word) if c in "ijtf'\""}
+    specks = [(s, L.upright(st).mean()) for s, st in enumerate(ink) if is_speck(st)]
+    stray = sorted((k for k in specks if all(abs(k[1] - m) > DOT_NEAR for m in mids.values())), key=lambda k: k[1])
+    out, undotted = list(ink), []
+    for i in need:
+        if any(abs(x - mids[i]) <= DOT_NEAR for _, x in specks):
+            continue  # dotted, near enough
+        if not stray:
+            undotted.append(i)
+            continue
+        s, x = stray.pop(0)
+        out[s] = ink[s] + [mids[i] - x, 0]
+    return out, undotted
+
+
+def add_marks(ink, tagged, marks, n, rng):
+    """A word's ink with its accents added over (a cedilla under) the letters they belong to, found from where
+    the model was looking as it wrote; leaning with the hand, each a little different. An accented i loses its
+    dot. tagged: each stroke's points' letter indices; marks: [(letter index, base, kind, capital)]."""
+    if not ink:
+        return ink
+    N = lambda: float(np.clip(rng.standard_normal(), -2, 2))
+    L = LetterPlaces(ink, tagged, n)
+    slant = L.slant
+    out, added = list(ink), []
+    for i, base, kind, cap in marks:
+        mid, top = L.mid(i, kind == "cedilla"), L.top(i)
+        top = min(max(2 if top is None else top, 1.4), 2.8) if cap else min(max(1 if top is None else top, 0.85), 1.3)
+        if kind != "dot" and base == "i":  # the dot an accent replaces: a speck above the x-height near this letter
+            best, best_d = None, 0.55
+            for s in out:
+                if any(s is a for a in added) or not is_speck(s):
+                    continue
+                dist = abs(L.upright(s).mean() - mid)
+                if dist < best_d:
+                    best, best_d = s, dist
+            if best is not None:
+                out = [s for s in out if s is not best]
+        ku, kv, turn, bow = 1 + 0.15 * N(), 1 + 0.15 * N(), 0.14 * N(), 0.035 * N()
+        c, sn = np.cos(turn), np.sin(turn)
+        y0 = 0.0 if kind == "cedilla" else top + (0.16 if cap else 0.32) + 0.07 * N()
+        xm = mid + 0.05 * N()
+
+        def draw(lift):
+            strokes = []
+            for shape in MARK_SHAPES[kind]:
+                p = []
+                for j, (ua, va) in enumerate(shape):
+                    ub, vb = shape[min(j + 1, len(shape) - 1)]
+                    steps = max(1, int(np.ceil(np.hypot(ub - ua, vb - va) / 0.04))) if j + 1 < len(shape) else 1
+                    ln = np.hypot(ub - ua, vb - va) or 1
+                    for t in range(steps):  # a point every ~0.04, like the model's; a single line bows a little
+                        b = bow * np.sin(np.pi * (j + t / steps)) if len(shape) == 2 else 0
+                        u = (ua + (ub - ua) * t / steps) * ku - b * (vb - va) / ln
+                        v = (va + (vb - va) * t / steps) * kv + b * (ub - ua) / ln
+                        y = y0 + lift + u * sn + v * c
+                        p.append((xm + u * c - v * sn + slant * y, y))
+                strokes.append(np.array(p))
+            return strokes
+
+        # up in small steps until it touches nothing (or, beside a tall letter, wherever it touches least)
+        others = np.vstack([s for s in out if not any(s is a for a in added)] + [np.full((1, 2), 1e9)])
+        touches = lambda sts: sum(int((np.hypot(*(others[None] - p[:, None]).transpose(2, 0, 1)).min(1) < MARK_CLEAR).sum()) for p in sts)
+        mark = draw(0)
+        worst = 0 if kind == "cedilla" else touches(mark)
+        lift = 0.08
+        while worst and lift <= 0.97:
+            t = draw(lift)
+            k = touches(t)
+            if k < worst:
+                mark, worst = t, k
+            lift += 0.08
+        added += mark
+        out += mark
+    lo = min(s[:, 0].min() for s in out)
+    return [s - [lo, 0] for s in out]
+
+
 class Hand:
     """One handwriting style: the model primed on a sample line, writing word by word."""
 
@@ -228,14 +383,16 @@ class Hand:
         self.k = self.xh / CALIBRATION_XH
 
     def word(self, word, rng, bias=0.75):
-        """Write one word (no spaces). Returns strokes as [N,2] arrays in x-height units:
-        baseline y=0, x-height y=1, y up, x starting at 0."""
+        """Write one word (no spaces; accented letters as clean_text(..., accents=True) leaves them).
+        Returns strokes as [N,2] arrays in x-height units: baseline y=0, x-height y=1, y up, x starting at 0."""
+        marks = [(i, *ACCENT[c], ACCENT[c][0] != ACCENT[c][0].lower()) for i, c in enumerate(word) if c in ACCENT]
+        word = "".join(ACCENT[c][0] if c in ACCENT else c for c in word)
         n = len(word)
         full = one_hot(self.prime_text + " " + word + " ")
         start = len(self.prime_text) + 1
         best = None
         for _ in range(WORD_ATTEMPTS):
-            traj, dwell, finished = self._sample(full, start, n, rng, bias, word[-1] in ".,;:")
+            traj, dwell, finished, tags = self._sample(full, start, n, rng, bias, word[-1] in ".,;:")
             d = np.sort(dwell)
             score = d[0] / max(d[len(d) // 2], 1e-6)
             if traj and _box(traj)[1] - _box(traj)[0] < 0.3 * n * self.xh:
@@ -243,10 +400,13 @@ class Hand:
             if not finished:
                 score = -1.0  # ran out of steps before the end of the word: prefer any attempt that finished
             if best is None or score > best[0]:
-                best = (score, traj)
+                best = (score, traj, tags)
             if score >= MIN_REL_DWELL:
                 break
-        return self._finish(best[1], keep_lead=word[0] in ".:;'\"")
+        ink, tagged = self._finish(best[1], best[2], keep_lead=word[0] in ".:;'\"")
+        ink, undotted = place_dots(ink, tagged, word, {m[0] for m in marks})
+        marks += [(i, word[i], "dot", False) for i in undotted]
+        return add_marks(ink, tagged, marks, n, rng) if marks else ink
 
     def _sample(self, oh, start, n, rng, bias, ends_with_punct=False):
         m, k = self.m, self.k
@@ -255,11 +415,12 @@ class Hand:
         max_steps = min(40 * n + 40, MAX_STROKE_LEN)  # +40: one- and two-letter words need room to finish
         U = len(oh)
         cx, cy = 0.0, self.start_y
-        traj, dwell = [], np.zeros(n, np.float32)
+        traj, dwell, tags = [], np.zeros(n, np.float32), []
         phi, cut, box, trail = None, None, None, 0
         while len(traj) < max_steps + TRAIL_MAX_STEPS:
             cx, cy = cx + x[0], cy + x[1]
             traj.append((cx, cy, x[2]))
+            tags.append(-1 if phi is None else int(phi.argmax()) - start)  # the letter the model was writing
             done = phi is not None and phi.argmax() >= U - 2  # attention reached the trailing space
             if cut is None:
                 if done and x[2]:
@@ -287,13 +448,14 @@ class Hand:
             g, st, phi = m.step(x, st, oh)
             x = m.sample(g, bias, rng)
             dwell += phi[start:start + n]
-        return (traj[:cut] if cut else traj), dwell, cut is not None
+        return (traj[:cut] if cut else traj), dwell, cut is not None, (tags[:cut] if cut else tags)
 
-    def _finish(self, traj, keep_lead=False):
+    def _finish(self, traj, tags, keep_lead=False):
+        """Model trajectory + the letter each point was written for -> (strokes, each stroke's points' letters)."""
         while len(traj) > 1 and traj[0][2]:
-            traj = traj[1:]  # landing points after the jump from the primer: would plot as stray dots
+            traj, tags = traj[1:], tags[1:]  # landing points after the jump from the primer: would plot as stray dots
         if not traj:
-            return []
+            return [], []
         a = np.asarray(traj, np.float64)
         a[:, 2] = 0
         ends = [i for i, (_, _, e) in enumerate(traj) if e]
@@ -301,8 +463,9 @@ class Hand:
         a[-1, 2] = 1
         a = denoise(a)
         a[:, :2] /= self.xh
-        strokes = [p[:, :2] for p in np.split(a, np.where(a[:, 2] == 1)[0] + 1) if len(p)]
-        while not keep_lead and len(strokes) > 1 and np.ptp(strokes[0], axis=0).max() < 0.15:
-            strokes.pop(0)  # a speck before the first letter is landing jitter; a word never starts with a dot
-        x0 = min(s[:, 0].min() for s in strokes)
-        return [s - [x0, 0] for s in strokes]
+        cuts = np.where(a[:, 2] == 1)[0] + 1
+        pairs = [(p[:, :2], t) for p, t in zip(np.split(a, cuts), np.split(np.asarray(tags), cuts)) if len(p)]
+        while not keep_lead and len(pairs) > 1 and np.ptp(pairs[0][0], axis=0).max() < 0.15:
+            pairs.pop(0)  # a speck before the first letter is landing jitter; a word never starts with a dot
+        x0 = min(s[:, 0].min() for s, _ in pairs)
+        return [s - [x0, 0] for s, _ in pairs], [t for _, t in pairs]

@@ -203,6 +203,24 @@ added = app.set_values(old, {("printer", "model"): '"Bambu Lab A1 mini"', ("pape
 cfg = write.load_config(added)
 assert cfg["printer"]["bed_x"] == 180 and cfg["paper"]["width"] == 105
 
+# Accents: the plain word, then the mark as a stroke of its own over (ç: under) its letter; i and j always dotted,
+# never off past the end of the word (styles 2 and 11 put dots there or left them out).
+assert model.clean_text("Ça été", accents=True)[0] == "Ça été" and model.clean_text("ça été")[0] == "ca ete"
+model.STYLES = real_styles  # the bundled styles again (2 is one that misplaces dots)
+net = model.Model()
+for st in ("9", "2"):
+    h = model.Hand(net, st)
+    for seed in (1, 2):
+        plain, acc = h.word("cafe", np.random.default_rng(seed)), h.word("café", np.random.default_rng(seed))
+        assert len(acc) == len(plain) + 1 and all(np.allclose(a, b) for a, b in zip(acc, plain))
+        assert acc[-1][:, 1].min() > 0.9 and acc[-1][:, 0].mean() > 0.5 * max(s[:, 0].max() for s in plain)
+        assert h.word("ça", np.random.default_rng(seed))[-1][:, 1].max() < 0.3  # the cedilla hangs below the line
+        for w in ("jour", "bien", "winter"):
+            ink = h.word(w, np.random.default_rng(seed), 1.75)
+            dots = [s for s in ink if model.is_speck(s)]
+            end = max(s[:, 0].max() for s in ink if not model.is_speck(s))
+            assert dots and all(s[:, 0].max() < end for s in dots), (st, seed, w)
+
 shutil.rmtree(tmp)
 print("selfcheck OK")
 
