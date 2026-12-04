@@ -483,6 +483,47 @@
     return { ink: out, undotted };
   }
 
+  /** The model often drops the point of a ! or ? below the line, leaves it far under a bar that stops high, or leaves it
+   *  out. Set it on the line under the end of the bar (or the ?'s hook), in line with it. A bar or hook written apart from
+   *  the letters first comes to end a little above the line: a ! by its bar reaching further down (its top stays), a ? by
+   *  the hook moving whole (a lone one, which French spacing gives, floats at the height of capitals). */
+  function seatPoint(ink, word) {
+    if (!/[!?]$/.test(word) || !ink.length) return ink;
+    const box = st => { const xs = st.map(p => p[0]), ys = st.map(p => p[1]); return [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]; };
+    const boxes = ink.map(box), out = ink.slice();
+    let b = -1; // the bar or hook: the last stroke at least half a letter tall
+    for (let s = 0; s < ink.length; s++) if (boxes[s][3] - boxes[s][2] >= 0.5) b = s;
+    if (b < 0) return ink;
+    let bar = ink[b], end = 0;
+    for (let i = 1; i < bar.length; i++) if (bar[i][1] < bar[end][1]) end = i;
+    // its point: the dot-sized mark low down nearest the bar's end (the model writes it anywhere from under the letters
+    // before to well below the line)
+    let d = -1;
+    boxes.forEach(([x0, x1, y0, y1], s) => {
+      if (s === b || Math.max(x1 - x0, y1 - y0) > 0.3 || y1 > 0.6 || x1 < boxes[b][0] - 1) return;
+      if (d < 0 || Math.abs((x0 + x1) / 2 - bar[end][0]) < Math.abs((boxes[d][0] + boxes[d][1]) / 2 - bar[end][0])) d = s;
+    });
+    const letters = ink.filter((_, s) => s !== b && s !== d && boxes[s][0] < boxes[b][0]).flat();
+    const apart = !letters.length || boxes[b][0] >= Math.max(...letters.map(p => p[0])) - 0.3, E = 0.4, lo = bar[end][1];
+    if (apart && Math.abs(lo - E) > 0.15) {
+      const top = boxes[b][3];
+      bar = word.endsWith("!") && top - E > 0.6 ? bar.map(([x, y]) => [x, top - (top - y) * (top - E) / (top - lo)]) : bar.map(([x, y]) => [x, y + E - lo]);
+      out[b] = bar;
+    } else if (lo < 0.2) return ink; // joined to the word and down to the line: its point is part of it
+    const had = d >= 0 ? out.splice(d, 1)[0] : null;
+    const e = bar[end];
+    // the bar's lean over its last stretch (points up to 0.5 above its end), carried on down to the line
+    const up = bar.filter(p => p[1] - e[1] < 0.5 && p[1] - e[1] > 0.15);
+    const lean = up.length ? Math.min(Math.max(up.reduce((a, p) => a + (p[0] - e[0]) / (p[1] - e[1]), 0) / up.length, -0.3), 0.6) : 0.1;
+    const dot = had ?? [[-0.02, 0.02], [0.02, 0.05], [0.03, 0.01]]; // a tap of the pen, where the model gave none
+    const cx = dot.reduce((a, p) => a + p[0], 0) / dot.length, dlo = Math.min(...dot.map(p => p[1]));
+    const tx = e[0] + lean * (0.04 - e[1]); // centre on the bar's line, bottom on the baseline
+    out.push(dot.map(([x, y]) => [x - cx + tx, y - dlo + 0.01]));
+    let m = Infinity;
+    for (const st of out) for (const p of st) m = Math.min(m, p[0]);
+    return m === 0 ? out : out.map(st => st.map(([x, y]) => [x - m, y]));
+  }
+
   /** A word's ink with its accents added: each over the letter it belongs to (where the model was looking while it
    *  wrote that letter), leaning with the hand, a little different each time for the seed. An i under an accent loses
    *  its dot. tagged: the letter index of each point of ink; marks: [{i, kind, cap, base}]; n: letters in the word. */
@@ -588,7 +629,7 @@
       const keepLead = ".:;'\"".includes(word[0]);
       const tagged = [], { ink, undotted } = placeDots(this._finish(best.traj, keepLead, best.tags, tagged), tagged, word, new Set(marks.map(m => m.i)));
       for (const i of undotted) marks.push({ i, kind: "dot", cap: false, base: word[i] });
-      return marks.length ? addMarks(ink, tagged, marks, n, seed) : ink;
+      return seatPoint(marks.length ? addMarks(ink, tagged, marks, n, seed) : ink, word);
     }
 
     /** Sample a word followed by a filler word. Having somewhere to go next, the model finishes the word the way

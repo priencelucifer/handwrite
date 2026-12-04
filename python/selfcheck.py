@@ -220,6 +220,12 @@ for st in ("9", "2"):
             dots = [s for s in ink if model.is_speck(s)]
             end = max(s[:, 0].max() for s in ink if not model.is_speck(s))
             assert dots and all(s[:, 0].max() < end for s in dots), (st, seed, w)
+        # the point of a ! or ? on the line, not dropped below it; a lone one (French spacing) drawn, bar ending above it
+        for w in ("Oui!", "soir?", "!", "?", "?!"):
+            ink = h.word(w, np.random.default_rng(seed), 1.75)
+            assert np.ptp(ink[-1], axis=0).max() <= 0.3 and ink[-1][:, 1].min() > -0.12 and ink[-1][:, 1].max() < 0.4, (st, seed, w)
+        bar, dot = model.lone_mark("!", np.random.default_rng(seed))
+        assert 0.3 < bar[:, 1].min() < 0.6 and dot[:, 1].max() < bar[:, 1].min() - 0.1 and bar[:, 1].max() > 1.8
 
 shutil.rmtree(tmp)
 print("selfcheck OK")

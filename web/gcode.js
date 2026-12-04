@@ -397,11 +397,15 @@
   const GLYPH_CHARS = Object.keys(GLYPHS).join("");
   const GLYPH_SPLIT = new RegExp(`([${GLYPH_CHARS.replace(/[\\\]\[^-]/g, "\\$&")}])`);
   const FIGURE_HEIGHT = 0.82, FIGURE_WIDTH = 1.35; // digits: a little lower than the hand's tall letters, and as drawn, wider
-  // drawn too where they stand on their own: points beside a drawn digit (3.14, 7:30, 85,), and x (x = 12, x[i]), which
-  // the model writes alone as a stray tick
+  // drawn too where they stand on their own: points beside a drawn digit (3.14, 7:30, 85,), x (x = 12, x[i]), which the
+  // model writes alone as a stray tick, and ! and ? after a space (as French puts them), which it writes alone floating
+  // high with the point dropped below the line, a ? often as a 2
   Object.assign(GLYPHS, { "x": [[[0.04, 1.0], [0.74, 0.0]], [[0.72, 1.0], [0.02, 0.02]]],
     ".": [[[0.02, 0.04], [0.1, 0.13], [0.17, 0.04], [0.07, -0.01]]], ",": [[[0.1, 0.14], [0.15, 0.04], [0.11, -0.12], [0.0, -0.32]]],
-    ":": [[[0.02, 0.68], [0.1, 0.77], [0.17, 0.68], [0.07, 0.63]], [[0.02, 0.04], [0.1, 0.13], [0.17, 0.04], [0.07, -0.01]]], ";": [[[0.06, 0.68], [0.14, 0.77], [0.21, 0.68], [0.11, 0.63]], [[0.12, 0.12], [0.12, 0.0], [0.02, -0.28]]] });
+    ":": [[[0.02, 0.68], [0.1, 0.77], [0.17, 0.68], [0.07, 0.63]], [[0.02, 0.04], [0.1, 0.13], [0.17, 0.04], [0.07, -0.01]]], ";": [[[0.06, 0.68], [0.14, 0.77], [0.21, 0.68], [0.11, 0.63]], [[0.12, 0.12], [0.12, 0.0], [0.02, -0.28]]],
+    "!": [[[0.1, 1.95], [0.07, 0.42]], [[0.01, 0.07], [0.08, 0.15], [0.14, 0.07], [0.05, 0.02]]],
+    "?": [[[0.0, 1.52], [0.08, 1.8], [0.3, 1.97], [0.52, 1.9], [0.6, 1.68], [0.5, 1.45], [0.34, 1.26], [0.28, 1.0], [0.28, 0.45]],
+      [[0.22, 0.07], [0.29, 0.15], [0.35, 0.07], [0.26, 0.02]]] });
   const HAND = { slant: 0.1, asc: 2.1 }; // a typical hand, when the page has no written words to measure
   const size = st => st.reduce((n, p, i) => n + (i && Math.hypot(p[0] - st[i - 1][0], p[1] - st[i - 1][1])), 0); // a stroke's length
 
@@ -498,7 +502,7 @@
   function pieces(word, code) {
     const out = [];
     for (const run of word.split(GLYPH_SPLIT).filter(Boolean)) {
-      if (GLYPHS[run] || /^[.,:;]+$/.test(run)) { out.push(...run); continue; } // (x alone is drawn too)
+      if (GLYPHS[run] || /^([.,:;]+|[!?]+)$/.test(run)) { out.push(...run); continue; } // (x alone is drawn too; "?!" mark by mark)
       const parts = isCaps(run) ? run.match(/[^\p{Lu}]*\p{Lu}[^\p{Lu}]*/gu) : [run];
       for (let part of parts) {
         while (code && part.length > MAX_WORD) {

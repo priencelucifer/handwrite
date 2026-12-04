@@ -176,6 +176,24 @@ test("i and j dots: every one there, over the word, not off past its end (styles
   }
 });
 
+test("the point of a ! or ?: on the line (not dropped below it), under the end of its bar", () => {
+  const ext = st => Math.max(Math.max(...st.map(p => p[0])) - Math.min(...st.map(p => p[0])), Math.max(...st.map(p => p[1])) - Math.min(...st.map(p => p[1])));
+  const tall = st => Math.max(...st.map(p => p[1])) - Math.min(...st.map(p => p[1])) >= 0.5;
+  let seated = 0;
+  for (const s of [0, 2, 5, 9, 11]) for (let seed = 1; seed <= 3; seed++) for (const w of ["there!", "what?", "Oui!", "!!"]) {
+    const ink = hand(s).word(w, seed, 1.75), dot = ink.at(-1), where = `preset ${s} seed ${seed} ${w}`;
+    const bar = ink.findLast(tall), end = bar.reduce((a, p) => (p[1] < a[1] ? p : a));
+    if (end[1] < 0.2 && ext(dot) > 0.3) continue; // a ? or ! joined to the word down to the line: left as written
+    seated++;
+    assert.ok(ext(dot) <= 0.3, `${where}: ends with its point`);
+    const lo = Math.min(...dot.map(p => p[1])), hi = Math.max(...dot.map(p => p[1]));
+    assert.ok(lo > -0.05 && hi < 0.4, `${where}: point on the line (${lo.toFixed(2)}..${hi.toFixed(2)})`);
+    const x = dot.reduce((a, p) => a + p[0], 0) / dot.length;
+    assert.ok(Math.abs(x - end[0]) < 0.45 && end[1] - hi > 0.05, `${where}: under its bar, apart from it`);
+  }
+  assert.ok(seated >= 50, `${seated} of 60 seated`);
+});
+
 test("word() output is sane for all 13 presets and as wide as model.py writes", t => {
   const js = [], py = FIX.words.flatMap(w => w.py_width_per_char).sort((a, b) => a - b);
   FIX.words.forEach(({ style, word }, seed) => {

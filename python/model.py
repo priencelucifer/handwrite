@@ -299,6 +299,78 @@ def place_dots(ink, tagged, word, skip):
     return out, undotted
 
 
+def seat_point(ink, word):
+    """The model often drops the point of a ! or ? below the line, leaves it far under a bar that stops high, or
+    leaves it out: set it on the line under the end of the bar (or the ?'s hook), in line with it. A bar or hook
+    written apart from the letters first comes to end a little above the line: a ! by its bar reaching further down
+    (its top stays), a ? by the hook moving whole (as web/engine.js seatPoint)."""
+    if not word.endswith(("!", "?")) or not ink:
+        return ink
+    boxes = [(st[:, 0].min(), st[:, 0].max(), st[:, 1].min(), st[:, 1].max()) for st in ink]
+    tall = [s for s, bx in enumerate(boxes) if bx[3] - bx[2] >= 0.5]
+    if not tall:
+        return ink
+    b = tall[-1]  # the bar or hook: the last stroke at least half a letter tall
+    out, bar = list(ink), ink[b]
+    end = int(bar[:, 1].argmin())
+    # its point: the dot-sized mark low down nearest the bar's end (the model writes it anywhere from under the
+    # letters before to well below the line)
+    low = [s for s, (x0, x1, y0, y1) in enumerate(boxes)
+           if s != b and max(x1 - x0, y1 - y0) <= 0.3 and y1 <= 0.6 and x1 >= boxes[b][0] - 1]
+    d = min(low, key=lambda s: abs((boxes[s][0] + boxes[s][1]) / 2 - bar[end, 0])) if low else None
+    letters = [st for s, st in enumerate(ink) if s not in (b, d) and boxes[s][0] < boxes[b][0]]
+    lo, E = bar[end, 1], 0.4
+    apart = not letters or boxes[b][0] >= max(st[:, 0].max() for st in letters) - 0.3
+    if apart and abs(lo - E) > 0.15:
+        top = boxes[b][3]
+        if word.endswith("!") and top - E > 0.6:
+            bar = np.column_stack([bar[:, 0], top - (top - bar[:, 1]) * (top - E) / (top - lo)])
+        else:
+            bar = bar + [0, E - lo]
+        out[b] = bar
+    elif lo < 0.2:
+        return ink  # joined to the word and down to the line: its point is part of it
+    had = out.pop(d) if d is not None else None
+    e = bar[end]
+    near = bar[(bar[:, 1] - e[1] < 0.5) & (bar[:, 1] - e[1] > 0.15)]
+    lean = float(np.clip(((near[:, 0] - e[0]) / (near[:, 1] - e[1])).mean(), -0.3, 0.6)) if len(near) else 0.1
+    dot = had if had is not None else np.array([[-0.02, 0.02], [0.02, 0.05], [0.03, 0.01]])  # a tap of the pen
+    target = np.array([e[0] + lean * (0.04 - e[1]), 0.01])  # centre on the bar's line, bottom on the baseline
+    out.append(dot - [dot[:, 0].mean(), dot[:, 1].min()] + target)
+    x0 = min(st[:, 0].min() for st in out)
+    return [st - [x0, 0] for st in out]
+
+
+# A ! or ? standing alone (French puts a space before it): the model writes it floating high, a ? often as a 2, so
+# it is drawn instead, like the web app's (gcode.js GLYPHS), x-height units with y up, ascender at 2.
+LONE_MARKS = {
+    "!": [[(0.1, 1.95), (0.07, 0.42)], [(0.01, 0.07), (0.08, 0.15), (0.14, 0.07), (0.05, 0.02)]],
+    "?": [[(0.0, 1.52), (0.08, 1.8), (0.3, 1.97), (0.52, 1.9), (0.6, 1.68), (0.5, 1.45), (0.34, 1.26), (0.28, 1.0),
+           (0.28, 0.45)], [(0.22, 0.07), (0.29, 0.15), (0.35, 0.07), (0.26, 0.02)]],
+}
+
+
+def lone_mark(word, rng):
+    """A drawn ! or ? (or several together, side by side): smoothed, leaning like handwriting and a little different
+    each time."""
+    slant, sx, sy = 0.12 + 0.03 * rng.standard_normal(), 1 + 0.04 * rng.standard_normal(), 1 + 0.03 * rng.standard_normal()
+    out, dx = [], 0.0
+    shapes = []
+    for ch in word:
+        shapes += [[(x + dx, y) for x, y in st] for st in LONE_MARKS[ch]]
+        dx += max(x for st in LONE_MARKS[ch] for x, _ in st) + 0.2
+    for shape in shapes:
+        p = np.array(shape, float)
+        for _ in range(3):  # Chaikin: round the corners, keep the ends
+            q = np.empty((2 * len(p) - 2, 2))
+            q[0::2], q[1::2] = 0.75 * p[:-1] + 0.25 * p[1:], 0.25 * p[:-1] + 0.75 * p[1:]
+            p = np.vstack([p[:1], q, p[-1:]])
+        p = p + rng.normal(0, 0.008, p.shape)
+        out.append(np.column_stack([(p[:, 0] + slant * p[:, 1]) * sx, p[:, 1] * sy]))
+    x0 = min(st[:, 0].min() for st in out)
+    return [st - [x0, 0] for st in out]
+
+
 def add_marks(ink, tagged, marks, n, rng):
     """A word's ink with its accents added over (a cedilla under) the letters they belong to, found from where
     the model was looking as it wrote; leaning with the hand, each a little different. An accented i loses its
@@ -385,6 +457,8 @@ class Hand:
     def word(self, word, rng, bias=0.75):
         """Write one word (no spaces; accented letters as clean_text(..., accents=True) leaves them).
         Returns strokes as [N,2] arrays in x-height units: baseline y=0, x-height y=1, y up, x starting at 0."""
+        if word and set(word) <= set(LONE_MARKS):
+            return lone_mark(word, rng)
         marks = [(i, *ACCENT[c], ACCENT[c][0] != ACCENT[c][0].lower()) for i, c in enumerate(word) if c in ACCENT]
         word = "".join(ACCENT[c][0] if c in ACCENT else c for c in word)
         n = len(word)
@@ -406,7 +480,7 @@ class Hand:
         ink, tagged = self._finish(best[1], best[2], keep_lead=word[0] in ".:;'\"")
         ink, undotted = place_dots(ink, tagged, word, {m[0] for m in marks})
         marks += [(i, word[i], "dot", False) for i in undotted]
-        return add_marks(ink, tagged, marks, n, rng) if marks else ink
+        return seat_point(add_marks(ink, tagged, marks, n, rng) if marks else ink, word)
 
     def _sample(self, oh, start, n, rng, bias, ends_with_punct=False):
         m, k = self.m, self.k

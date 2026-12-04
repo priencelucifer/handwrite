@@ -418,13 +418,22 @@ test("code: symbols the model can't write are drawn pieces; long names are cut; 
 
 test("drawn symbols: pen paths in the hand's height and slant, a little different each time, exact with no wobble", () => {
   const hand = { slant: 0.1, asc: 2.1 };
-  for (const ch of G.GLYPH_CHARS + ".,:;") {
+  for (const ch of G.GLYPH_CHARS + ".,:;!?") {
     const g = G.glyph(ch, 7, hand), pts = g.flat(), xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
     assert.ok(g.length >= 1 && g.every(st => st.length >= 2) && pts.every(p => p.every(Number.isFinite)), ch);
     assert.ok(Math.abs(Math.min(...xs)) < 1e-9 && Math.max(...xs) < 1.8 && Math.min(...ys) > -1 && Math.max(...ys) < 2.6, `${ch}: ${[Math.max(...xs), Math.min(...ys), Math.max(...ys)]}`);
     assert.deepStrictEqual(G.glyph(ch, 7, hand), g); // the same symbol for the same seed
     assert.notDeepStrictEqual(G.glyph(ch, 8, hand), g); // but no two written alike
     assert.deepStrictEqual(G.glyph(ch, 7, hand, 0), G.glyph(ch, 8, hand, 0)); // wobble 0: as designed
+  }
+  // a ! or ? after a space (French) is drawn: its point on the line, under the end of the bar; one after a word is written
+  const [para] = G.words("Salut ! Ça va ? Oui! Quoi ?! Non !!", 1);
+  assert.deepStrictEqual(para.map(w => !!w.glyph), [false, true, false, false, true, false, false, false, false, false]);
+  for (const i of [7, 9]) assert.ok(para[i].parts.every(q => q.glyph), para[i].word); // "?!" and "!!": each mark drawn
+  for (const ch of "!?") for (let seed = 1; seed <= 200; seed++) {
+    const g = G.glyph(ch, seed, hand), dot = g.at(-1), stem = g.at(-2), end = stem.at(-1);
+    const lo = Math.min(...dot.map(p => p[1])), x = dot.reduce((a, p) => a + p[0], 0) / dot.length;
+    assert.ok(lo > -0.12 && Math.max(...dot.map(p => p[1])) < 0.33 && end[1] > 0.2 && end[1] < 0.65 && Math.abs(x - end[0]) < 0.2, `${ch} seed ${seed}`);
   }
   const bar = h => { const [st] = G.glyph("|", 1, h, 0); return { top: st[0], bottom: st[st.length - 1] }; };
   const tall = bar({ slant: 0, asc: 2.5 }), short = bar({ slant: 0, asc: 1.8 }), lean = bar({ slant: 0.3, asc: 2.1 });
