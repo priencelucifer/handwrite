@@ -34,9 +34,21 @@
 
   // Characters the model never saw, mapped to ones it did (from kurvengefahr compose.rs).
   const SUBST = new Map([["Q", "q"], ["X", "x"], ["Z", "z"], ["‘", "'"], ["’", "'"], ["`", "'"],
-    ["“", '"'], ["”", '"'], ["–", "-"], ["—", "-"], ["…", "..."], [" ", " "]]);
+    ["“", '"'], ["”", '"'], ["–", "-"], ["—", "-"], ["…", "..."],
+    ["œ", "oe"], ["Œ", "Oe"], ["æ", "ae"], ["Æ", "Ae"], // ligatures: written as their two letters
+    [" ", " "]]);
   for (const [plain, accented] of Object.entries({ a: "áàâäãå", e: "éèêë", i: "íìîï", o: "óòôöõ", u: "úùûü", n: "ñ", c: "ç" }))
     for (const ch of accented) SUBST.set(ch, plain);
+
+  // Accented letters Hand.word can write: the model writes the plain letter and the accent is added as a pen stroke of
+  // its own (addMarks). cleanText still turns them into plain letters unless they are asked for in keep (ACCENTED).
+  const MARK_OF = { "́": "acute", "̀": "grave", "̂": "circ", "̈": "dots", "̃": "tilde", "̊": "ring", "̧": "cedilla" };
+  const ACCENT = new Map(); // "é" -> ["e", "acute"]
+  for (let cp = 0xC0; cp <= 0x17F; cp++) {
+    const ch = String.fromCharCode(cp), d = ch.normalize("NFD"), base = d.length === 2 && (SUBST.get(d[0]) ?? d[0]);
+    if (base && MARK_OF[d[1]] && IDX.has(base)) ACCENT.set(ch, [base, MARK_OF[d[1]]]);
+  }
+  const ACCENTED = [...ACCENT.keys()].join("");
 
   /** Map text into the model alphabet. keep: extra characters to let through as they are, such as layout marks the
    *  caller strips before writing ("_*") or symbols it draws itself. Returns {clean, dropped: Set of characters that were removed}. */
@@ -393,6 +405,89 @@
   }
 
   /** One handwriting style: the model primed on a sample line, writing word by word. */
+  // Accent shapes in x-height units: u right, v up from where the mark sits, each one or two pen strokes in the order a
+  // hand writes them (an acute down to the left, a grave down to the right). A cedilla hangs from the baseline.
+  // (sized to stay clear marks at a pen's width on small writing: a third of a letter's height, or more)
+  const MARK_SHAPES = {
+    acute: [[[0.17, 0.42], [-0.14, 0]]],
+    grave: [[[-0.16, 0.42], [0.14, 0]]],
+    circ: [[[-0.26, 0], [0, 0.34], [0.26, 0]]],
+    dots: [[[-0.17, 0.05], [-0.13, 0.03]], [[0.15, 0.05], [0.19, 0.03]]],
+    tilde: [Array.from({ length: 9 }, (_, i) => [-0.29 + 0.0725 * i, 0.08 + 0.085 * Math.sin(Math.PI * i / 4)])],
+    ring: [Array.from({ length: 11 }, (_, i) => [0.13 * Math.sin(2 * Math.PI * i / 10 + 0.4), 0.15 + 0.13 * Math.cos(2 * Math.PI * i / 10 + 0.4)])],
+    cedilla: [[[0, 0.02], [0.03, -0.16], [0.16, -0.22], [0.14, -0.35], [-0.08, -0.4]]],
+  };
+  const MARK_CLEAR = 0.16; // x-heights an accent keeps from the letters' ink (a t's bar, an l): it goes up until it does
+
+  /** A word's ink with its accents added: each over the letter it belongs to (where the model was looking while it
+   *  wrote that letter), leaning with the hand, a little different each time for the seed. An i under an accent loses
+   *  its dot. tagged: the letter index of each point of ink; marks: [{i, kind, cap, base}]; n: letters in the word. */
+  function addMarks(ink, tagged, marks, n, seed) {
+    if (!ink.length) return ink;
+    const rng = makeRng((seed ^ 0x2c1b3c6d) >>> 0), N = () => Math.max(-2, Math.min(2, rng.normal()));
+    let lean = 0, len = 0, x0 = Infinity, x1 = -Infinity;
+    for (const st of ink) for (let i = 0; i < st.length; i++) {
+      x0 = Math.min(x0, st[i][0]); x1 = Math.max(x1, st[i][0]);
+      if (!i) continue;
+      const dx = st[i][0] - st[i - 1][0], dy = st[i][1] - st[i - 1][1], l = Math.hypot(dx, dy);
+      if (Math.abs(dy) > 2 * Math.abs(dx)) { lean += dx / dy * l; len += l; }
+    }
+    const slant = len ? Math.min(Math.max(lean / len, -0.3), 0.45) : 0.15; // sideways lean per unit of height
+    let out = ink.slice();
+    const added = [];
+    for (const m of marks) {
+      const own = [];
+      ink.forEach((st, s) => st.forEach((p, j) => { if (tagged[s][j] === m.i) own.push(p); }));
+      // its first points are mostly the join from the letter before (attention moves on as the join starts)
+      const body = own.slice(Math.floor(own.length * 0.3)), ys = own.map(p => p[1]);
+      const xs = body.map(p => p[0] - slant * p[1]).sort((a, b) => a - b);
+      // where the letter stands, measured upright (slant taken out); a letter the model gave no points to goes by its place
+      // in the word. A cedilla hangs from the middle of the c, between its back and the tip of its top arc (the bottom of
+      // its curve is often written as the join to the next letter).
+      const up = own.map(p => p[0] - slant * p[1]);
+      const mid = m.kind === "cedilla" && own.length >= 3 ? (Math.min(...up) + Math.max(...up)) / 2
+        : xs.length >= 3 ? xs[xs.length >> 1] : x0 + (x1 - x0) * (m.i + 0.5) / n;
+      const top = m.cap ? Math.min(Math.max(ys.length ? Math.max(...ys) : 2, 1.4), 2.8) : Math.min(Math.max(ys.length ? Math.max(...ys) : 1, 0.85), 1.3);
+      if (m.base === "i") { // the dot an accent replaces: a speck above the x-height near this letter
+        let best = -1, bestD = 0.55;
+        out.forEach((st, s) => {
+          const lo = Math.min(...st.map(p => p[1])), hi = Math.max(...st.map(p => p[1]));
+          const w = Math.max(...st.map(p => p[0])) - Math.min(...st.map(p => p[0]));
+          if (st.length > 30 || lo < 0.95 || Math.max(w, hi - lo) > 0.4 || added.includes(st)) return;
+          const d = Math.abs(st.reduce((a, p) => a + p[0] - slant * p[1], 0) / st.length - mid);
+          if (d < bestD) { bestD = d; best = s; }
+        });
+        if (best >= 0) out = out.filter((_, s) => s !== best);
+      }
+      // each one its own: longer or shorter, wider or steeper, a little turned and bowed, higher or lower
+      const ku = 1 + 0.15 * N(), kv = 1 + 0.15 * N(), turn = 0.14 * N(), c = Math.cos(turn), sn = Math.sin(turn), bow = 0.035 * N();
+      const y0 = m.kind === "cedilla" ? 0 : top + (m.cap ? 0.16 : 0.32) + 0.07 * N(), xm = mid + 0.05 * N();
+      const draw = lift => MARK_SHAPES[m.kind].map(shape => {
+        const pts = [];
+        for (let j = 0; j < shape.length; j++) { // a point every ~0.04, like the model's, so it draws as smoothly
+          const [ua, va] = shape[j], [ub, vb] = shape[Math.min(j + 1, shape.length - 1)];
+          const steps = j + 1 < shape.length ? Math.max(1, Math.ceil(Math.hypot(ub - ua, vb - va) / 0.04)) : 1;
+          for (let t = 0; t < steps; t++) {
+            // a single line (acute, grave) bows a little to one side
+            const f = j + t / steps, b = shape.length === 2 ? bow * Math.sin(Math.PI * f) : 0, l = Math.hypot(ub - ua, vb - va) || 1;
+            const u = (ua + (ub - ua) * t / steps) * ku - b * (vb - va) / l, v = (va + (vb - va) * t / steps) * kv + b * (ub - ua) / l;
+            const y = y0 + lift + u * sn + v * c;
+            pts.push([xm + u * c - v * sn + slant * y, y]);
+          }
+        }
+        return pts;
+      });
+      // up in small steps until it touches nothing (or, beside a tall letter it can't clear, wherever it touches least)
+      const touches = sts => sts.reduce((n, pts) => n + pts.filter(([x, y]) => out.some(st => !added.includes(st) && st.some(q => Math.hypot(q[0] - x, q[1] - y) < MARK_CLEAR))).length, 0);
+      let mark = draw(0), worst = m.kind === "cedilla" ? 0 : touches(mark);
+      for (let lift = 0.08; worst && lift <= 0.97; lift += 0.08) { const t = draw(lift), n = touches(t); if (n < worst) { mark = t; worst = n; } }
+      for (const pts of mark) { added.push(pts); out.push(pts); }
+    }
+    let lo = Infinity;
+    for (const st of out) for (const p of st) lo = Math.min(lo, p[0]);
+    return lo === 0 ? out : out.map(st => st.map(([x, y]) => [x - lo, y]));
+  }
+
   class Hand {
     /** style: {strokes: Float32Array of [dx, dy, eos] rows, chars: the text those strokes say}. */
     constructor(model, style) {
@@ -422,6 +517,13 @@
     /** word() as a generator that yields each model step it needs ([x, st, idx]) and takes back its result, so
      *  runWords can step several words at once. */
     *wordSteps(word, seed, bias = 0.75) {
+      const marks = [];
+      word = Array.from(word, (ch, i) => {
+        const a = ACCENT.get(ch);
+        if (!a) return ch;
+        marks.push({ i, kind: a[1], cap: a[0] !== a[0].toLowerCase(), base: a[0] });
+        return a[0];
+      }).join("");
       const n = word.length;
       if (!n) return [];
       const next = this.followOn !== false;
@@ -429,16 +531,19 @@
       const rng = makeRng(seed);
       let best = null;
       for (let a = 0; a < (next ? FOLLOW_ATTEMPTS : WORD_ATTEMPTS); a++) {
-        const { traj, dwell, finished } = next ? yield* this._sampleNext(idx, start, n, rng, bias)
+        const { traj, dwell, finished, tags } = next ? yield* this._sampleNext(idx, start, n, rng, bias)
           : yield* this._sample(idx, start, n, rng, bias, ".,;:".includes(word[n - 1]));
         const d = Float64Array.from(dwell).sort();
         let score = d[0] / Math.max(d[n >> 1], 1e-6);
         if (traj.length) { const b = bbox(traj, 0, traj.length / 3); if (b[1] - b[0] < 0.3 * n * this.xh) score = 0; } // far too narrow: letters were dropped
         if (!finished) score = -1; // ran out of steps before the end of the word: prefer any attempt that finished
-        if (!best || score > best.score) best = { score, traj };
+        if (!best || score > best.score) best = { score, traj, tags };
         if (score >= MIN_REL_DWELL) break;
       }
-      return this._finish(best.traj, ".:;'\"".includes(word[0]));
+      const keepLead = ".:;'\"".includes(word[0]);
+      if (!marks.length) return this._finish(best.traj, keepLead);
+      const tagged = [];
+      return addMarks(this._finish(best.traj, keepLead, best.tags, tagged), tagged, marks, n, seed);
     }
 
     /** Sample a word followed by a filler word. Having somewhere to go next, the model finishes the word the way
@@ -450,7 +555,7 @@
       for (const key in this.state) st[key] = this.state[key].slice();
       let x = m.sample(m.mdn(st.h3), bias, rng, bias * this.spread, bias * this.pick);
       const cap = Math.min(40 * n + 160, MAX_STROKE_LEN);
-      const traj = new Float64Array(3 * cap), dwell = new Float32Array(n);
+      const traj = new Float64Array(3 * cap), dwell = new Float32Array(n), tags = new Int16Array(cap);
       let len = 0, cx = 0, cy = this.startY, phi = null, cut = null, right = -Infinity, penUp = true;
       while (len < cap) {
         cx += x[0]; cy += x[1];
@@ -459,6 +564,7 @@
         if (penUp && len > 0 && am >= start + n && cx > right + FOLLOW_GAP * xh) { cut = len; break; } // the filler begins
         if (phi && am > start + n + 1) { cut = len; break; } // attention is well into the filler: whatever comes is the filler
         traj[3 * len] = cx; traj[3 * len + 1] = cy; traj[3 * len + 2] = x[2];
+        tags[len] = phi ? am - start : -1; // the letter the model was writing
         len++;
         if (cx > right) right = cx;
         penUp = x[2] === 1;
@@ -468,7 +574,7 @@
         for (let i = 0; i < n; i++) dwell[i] += phi[start + i];
       }
       if (len) traj[3 * len - 1] = 1; // the kept part ends with the pen up
-      return { traj: traj.subarray(0, 3 * len), dwell, finished: cut !== null };
+      return { traj: traj.subarray(0, 3 * len), dwell, finished: cut !== null, tags };
     }
 
     *_sample(idx, start, n, rng, bias, endsWithPunct) {
@@ -477,14 +583,15 @@
       for (const key in this.state) st[key] = this.state[key].slice();
       let x = m.sample(m.mdn(st.h3), bias, rng, bias * this.spread, bias * this.pick);
       const maxSteps = Math.min(40 * n + 40, MAX_STROKE_LEN) /* +40: short words need room to finish */, cap = maxSteps + TRAIL_MAX_STEPS;
-      const traj = new Float64Array(3 * cap), dwell = new Float32Array(n);
+      const traj = new Float64Array(3 * cap), dwell = new Float32Array(n), tags = new Int16Array(cap);
       let len = 0, cx = 0, cy = this.startY, phi = null, cut = null, box = null, trail = 0;
       while (len < cap) {
         cx += x[0]; cy += x[1];
         traj[3 * len] = cx; traj[3 * len + 1] = cy; traj[3 * len + 2] = x[2];
+        tags[len] = -1;
         len++;
         let done = false; // attention reached the trailing space
-        if (phi) { let am = 0; for (let u = 1; u < U; u++) if (phi[u] > phi[am]) am = u; done = am >= U - 2; }
+        if (phi) { let am = 0; for (let u = 1; u < U; u++) if (phi[u] > phi[am]) am = u; done = am >= U - 2; tags[len - 1] = am - start; }
         if (cut === null) {
           if (done && x[2]) { cut = len; box = bbox(traj, 0, len); }
           else if (len >= maxSteps) break;
@@ -510,10 +617,11 @@
         x = m.sample(r.g, bias, rng, bias * this.spread, bias * this.pick);
         for (let i = 0; i < n; i++) dwell[i] += phi[start + i];
       }
-      return { traj: traj.subarray(0, 3 * (cut === null ? len : cut)), dwell, finished: cut !== null };
+      return { traj: traj.subarray(0, 3 * (cut === null ? len : cut)), dwell, finished: cut !== null, tags };
     }
 
-    _finish(traj, keepLead = false) {
+    /** Model trajectory -> strokes. With tags (the letter each point was written for), tagged gets them back per stroke. */
+    _finish(traj, keepLead = false, tags = null, tagged = []) {
       let s = 0;
       const n = traj.length / 3;
       while (n - s > 1 && traj[3 * s + 2]) s++; // landing points after the jump from the primer: would plot as stray dots
@@ -522,15 +630,16 @@
       a[a.length - 1] = 1;
       const d = denoise(a);
       const strokes = [];
-      let cur = [];
+      let cur = [], curT = [];
       for (let i = 0; i < d.length; i += 3) {
         const x = d[i] / this.xh, y = d[i + 1] / this.xh;
         if (!Number.isFinite(x) || !Number.isFinite(y)) throw new Error("model produced a non-finite point");
         cur.push([x, y]);
-        if (d[i + 2] === 1) { strokes.push(cur); cur = []; }
+        curT.push(tags ? tags[s + i / 3] : -1);
+        if (d[i + 2] === 1) { strokes.push(cur); tagged.push(curT); cur = []; curT = []; }
       }
       const span = (st, k) => Math.max(...st.map(p => p[k])) - Math.min(...st.map(p => p[k]));
-      while (!keepLead && strokes.length > 1 && Math.max(span(strokes[0], 0), span(strokes[0], 1)) < 0.15) strokes.shift(); // a speck before the first letter is landing jitter
+      while (!keepLead && strokes.length > 1 && Math.max(span(strokes[0], 0), span(strokes[0], 1)) < 0.15) { strokes.shift(); tagged.shift(); } // a speck before the first letter is landing jitter
       let x0 = Infinity;
       for (const st of strokes) for (const p of st) x0 = Math.min(x0, p[0]);
       for (const st of strokes) for (const p of st) p[0] -= x0;
@@ -582,6 +691,6 @@
     return { name: p.name, chars: p.chars, strokes: new Float32Array(b64ToBytes(p.strokesB64).buffer) };
   }
 
-  return { ALPHABET, MAX_STROKE_LEN, cleanText, encode, align, denoise, coordsToOffsets,
+  return { ALPHABET, ACCENTED, MAX_STROKE_LEN, cleanText, encode, align, denoise, coordsToOffsets,
     simdSupported, loadModel, Model, makeRng, Hand, wordRunner, runWords, MAX_BATCH, b64ToBytes, decodePreset, transformPrimer };
 });

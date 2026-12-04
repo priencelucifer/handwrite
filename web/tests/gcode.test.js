@@ -390,6 +390,8 @@ test("code: symbols the model can't write are drawn pieces; long names are cut; 
   assert.deepStrictEqual(G.pieces("#include<stdio.h>", true), ["#", "include", "<", "stdio.h", ">"]);
   assert.deepStrictEqual(G.pieces("MAX_SIZE", true), ["M", "A", "X", "_", "S", "I", "Z", "E"]);
   assert.deepStrictEqual(G.pieces("x+=10;", false), ["x", "+", "=", "1", "0", ";"]);
+  assert.deepStrictEqual(G.pieces("ÉTÉ,", false), ["É", "T", "É,"]); // accented capitals go letter by letter too
+  assert.deepStrictEqual(G.pieces("École", false), ["École"]);
   const long = 'System.out.println("Hello,World!");', cut = G.pieces(long, true);
   assert.ok(cut.every(p => p.length <= G.MAX_WORD) && cut.join("") === long && cut.length === 2, JSON.stringify(cut));
   assert.deepStrictEqual(G.pieces(long, false), [long]); // outside code a word that long stays a word (and is refused)

@@ -144,6 +144,27 @@ test("word() is deterministic per (word, seed, bias)", () => {
   assert.notDeepEqual(h.word("hello", 42), h.word("hello", 42, 0.5));
 });
 
+test("accents: the plain word written once more, with the mark over (or for ç under) its letter", () => {
+  assert.equal(E.cleanText("Ça été", E.ACCENTED).clean, "Ça été");
+  assert.equal(E.cleanText("ça été").clean, "ca ete", "without asking for them, accents still go (as model.py does)");
+  const top = st => Math.max(...st.map(p => p[1])), low = st => Math.min(...st.map(p => p[1]));
+  const midX = st => st.reduce((a, p) => a + p[0], 0) / st.length, width = ink => Math.max(...ink.flat().map(p => p[0]));
+  for (const s of [9, 3, 0]) for (let seed = 1; seed <= 4; seed++) {
+    const h = hand(s), plain = h.word("cafe", seed), acc = h.word("café", seed), where = `preset ${s} seed ${seed}`;
+    assert.deepEqual(acc.slice(0, plain.length), plain, `${where}: same letters`);
+    assert.equal(acc.length, plain.length + 1, `${where}: one stroke more`);
+    const mark = acc.at(-1);
+    assert.ok(low(mark) > 0.9 && top(mark) < 2.2, `${where}: acute sits above the x-height`);
+    assert.ok(midX(mark) > 0.5 * width(plain), `${where}: over the end of the word, not its start`);
+    const c = h.word("ça", seed).at(-1);
+    assert.ok(top(c) < 0.3 && low(c) < -0.15 && midX(c) < 0.6 * width(h.word("ca", seed)), `${where}: cedilla hangs under the c`);
+    const dot = h.word("lit", seed), hat = h.word("lît", seed);
+    assert.equal(hat.length, dot.length, `${where}: î loses its dot for the circumflex`);
+    assert.deepEqual(h.word("été", seed), h.word("été", seed), `${where}: deterministic`);
+    assert.ok(h.word("été", seed).flat().every(p => Number.isFinite(p[0]) && Number.isFinite(p[1]) && p[0] >= 0), `${where}: sane points`);
+  }
+});
+
 test("word() output is sane for all 13 presets and as wide as model.py writes", t => {
   const js = [], py = FIX.words.flatMap(w => w.py_width_per_char).sort((a, b) => a - b);
   FIX.words.forEach(({ style, word }, seed) => {

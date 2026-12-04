@@ -31,7 +31,9 @@ MIN_REL_DWELL = 0.45  # resample a word if attention skipped one of its letters
 
 # Characters the model never saw, mapped to ones it did (from kurvengefahr compose.rs).
 SUBST = {"Q": "q", "X": "x", "Z": "z", "‘": "'", "’": "'", "`": "'", "“": '"',
-         "”": '"', "–": "-", "—": "-", "…": "...", " ": " "}
+         "”": '"', "–": "-", "—": "-", "…": "...",
+         "œ": "oe", "Œ": "Oe", "æ": "ae", "Æ": "Ae",  # ligatures: written as their two letters
+" ": " "}
 for _plain, _accented in {"a": "áàâäãå", "e": "éèêë", "i": "íìîï", "o": "óòôöõ", "u": "úùûü",
                           "n": "ñ", "c": "ç"}.items():
     SUBST.update(dict.fromkeys(_accented, _plain))

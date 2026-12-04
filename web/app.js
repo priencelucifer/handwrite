@@ -197,8 +197,10 @@
   const inkCache = new Map(); // `${style}|${bias}|${seed}|${word}` -> strokes in x-height units
   const inkKey = (style, bias, w) => `${style}|${bias}|${w.seed}|${w.word}`;
   const MARKS = "_*"; // _underline_ and *second pen*: kept through cleanText, read by G.words
+  const KEEP = MARKS + G.GLYPH_CHARS + E.ACCENTED; // also drawn symbols, and accented letters (the engine adds the accent)
+  const cleanOf = t => E.cleanText(t.normalize("NFC"), KEEP); // NFC: an e typed with a separate accent (as some systems paste it) is one é
   /** The text as the handwriting reads it: the symbols the layout draws itself kept; tabs as 4-space indents. */
-  const source = () => E.cleanText(state.text.replace(/\t/g, "    "), MARKS + G.GLYPH_CHARS);
+  const source = () => cleanOf(state.text.replace(/\t/g, "    "));
   const seedOrigin = new Map(); // seed of a rewritten word -> its original seed (state.rerolls is keyed by that)
   /** Words clicked to be written again get a fresh seed per click; the layout reports the new seed. */
   function rerolled(list) {
@@ -253,7 +255,7 @@
     try { cfg = G.resolve(state.settings); } catch (e) { return fail(e); } // says which setting, and quickFix may offer the fix
     const style = styleOf(cfg.writing.style);
     if (!style) return fail(new Error("That handwriting style is gone. Pick another one."));
-    const { clean, dropped } = source(), head = E.cleanText(cfg.writing.header, MARKS + G.GLYPH_CHARS);
+    const { clean, dropped } = source(), head = cleanOf(cfg.writing.header);
     for (const c of head.dropped) dropped.add(c);
     $("skipped").hidden = !dropped.size;
     $("skipped").textContent = dropped.size ? `Skipped characters the handwriting can't write: ${[...dropped].join(" ")}` : "";
@@ -815,9 +817,9 @@
 
   /** The text box's words as the page keys them ("word|n", like G.words), each with where it ends in the text. */
   function textWords(text) {
-    const keep = MARKS + G.GLYPH_CHARS, code = W_().code === true, seen = new Map(), out = [];
+    const code = W_().code === true, seen = new Map(), out = [];
     for (const m of text.matchAll(/\S+/g)) { // cleanText turns every space but \n into " ", so these are G.words' tokens
-      const w = G.words(E.cleanText(m[0], keep).clean, 0, code)[0][0];
+      const w = G.words(cleanOf(m[0]).clean, 0, code)[0][0];
       if (!w) continue;
       const n = (seen.get(w.word) || 0) + 1;
       seen.set(w.word, n);

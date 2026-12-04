@@ -499,10 +499,10 @@
     const out = [];
     for (const run of word.split(GLYPH_SPLIT).filter(Boolean)) {
       if (GLYPHS[run] || /^[.,:;]+$/.test(run)) { out.push(...run); continue; } // (x alone is drawn too)
-      const parts = isCaps(run) ? run.match(/[^A-Z]*[A-Z][^A-Z]*/g) : [run];
+      const parts = isCaps(run) ? run.match(/[^\p{Lu}]*\p{Lu}[^\p{Lu}]*/gu) : [run];
       for (let part of parts) {
         while (code && part.length > MAX_WORD) {
-          const cut = Math.max(...Array.from(part.slice(0, MAX_WORD), (c, i) => /[A-Za-z0-9]/.test(c) ? 0 : i + 1)) || MAX_WORD;
+          const cut = Math.max(...Array.from(part.slice(0, MAX_WORD), (c, i) => /[\p{L}0-9]/u.test(c) ? 0 : i + 1)) || MAX_WORD;
           out.push(part.slice(0, cut));
           part = part.slice(cut);
         }
@@ -678,7 +678,7 @@
     const mark = ws => ws.map(w => ({ ...w, key: `header${k}:${w.key}` })); // never the same key as a word of the text
     return [text.trim() ? mark(words(text.replace(/\n/g, " "), s).flat()) : [], pageNumbers ? mark(words(`Page ${k + 1}`, s).flat()) : []];
   }
-  const isCaps = word => (word.match(/[A-Z]/g) || []).length >= 2 && !/[a-z]/.test(word);
+  const isCaps = word => (word.match(/\p{Lu}/gu) || []).length >= 2 && !/\p{Ll}/u.test(word);
   const LETTER_GAP = 0.18; // x-heights between block capitals
   const FIGURE_GAP = 0.33;  // x-heights where a drawn figure comes closest to its neighbour
 
@@ -705,7 +705,7 @@
   /** The model now and then starts a word with a stray dot well left of its first letter, which reads as a full stop
    *  in the margin: leave it out. (A word that starts with a mark, like "(see" or ".5", keeps its first stroke.) */
   function noStray(ink, word) {
-    if (ink.length < 2 || !/^[A-Za-z0-9]/.test(word) || size(ink[0]) > 0.3) return ink;
+    if (ink.length < 2 || !/^[\p{L}0-9]/u.test(word) || size(ink[0]) > 0.3) return ink;
     let x0 = Infinity, x1 = -Infinity;
     for (let i = 1; i < ink.length; i++) for (const p of ink[i]) x0 = Math.min(x0, p[0]);
     for (const p of ink[0]) x1 = Math.max(x1, p[0]);
@@ -714,7 +714,7 @@
   /** The model sometimes floats a word's full stop above the line, or leaves it well apart from the word: set it down on
    *  the line, close after the last letter, as a hand does. */
   function seatStop(ink, word) {
-    if (!/[A-Za-z]\.$/.test(word) || ink.length < 2) return ink;
+    if (!/\p{L}\.$/u.test(word) || ink.length < 2) return ink;
     const last = ink[ink.length - 1], lo = Math.min(...last.map(p => p[1])), x = Math.min(...last.map(p => p[0]));
     let x1 = -Infinity;
     for (let i = 0; i + 1 < ink.length; i++) for (const p of ink[i]) x1 = Math.max(x1, p[0]);
