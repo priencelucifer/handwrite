@@ -61,6 +61,8 @@
   const DRY_RUN_LIFT = 8; // a dry run writes this far above the writing height, so the pen never reaches the paper
   const MARGIN_LINE_GAP = 2; // ruled paper: writing starts this far right of the printed margin line
   const PEN2 = 2;         // stroke.pen for text marked *like this*: written after a pen change
+  const MAX_PEN = 8;      // stroke.pen is 1 (or unset) to MAX_PEN: a drawing's colours, each after a pen change
+  const penOf = s => s.pen || 1;
   const REACH_FEED = 1500, REACH_WAIT_S = 3; // reach check: slow enough to watch and stop, a pause at each corner
   const WORD_SIZE = [0.3, 4]; // a word's own size (wd.size), times the letter size
 
@@ -1258,13 +1260,15 @@
       cur.strokes.push(...line);
     }
     for (const ps of passes) checkBounds(ps.hover ? [...ps.strokes, [ps.hover]] : ps.strokes, shifted(cfg, ps.shift));
-    if (passes.length > 1 && passes.some(ps => ps.strokes.some(s => s.pen === PEN2)))
-      throw new WriteError("A second pen can't be combined with sliding the paper: turn off Long pages, or remove the *second pen* marks.");
+    if (passes.some(ps => ps.strokes.some(s => !(Number.isInteger(penOf(s)) && penOf(s) >= 1 && penOf(s) <= MAX_PEN))))
+      throw new WriteError(`A stroke has no pen from 1 to ${MAX_PEN}.`);
+    if (passes.length > 1 && passes.some(ps => ps.strokes.some(s => penOf(s) > 1)))
+      throw new WriteError("A second pen can't be combined with sliding the paper: turn off Long pages, or remove the *second pen* marks (or the drawing's colours).");
     return passes;
   }
 
-  /** BambuPlot-style plain G-code (known to run on the A1) with timed pauses, in the printer's dialect. Strokes marked .pen = PEN2 are written
-   *  last, after a pen change. With printer.dry_run the pen is still clamped at the writing height, but every stroke
+  /** BambuPlot-style plain G-code (known to run on the A1) with timed pauses, in the printer's dialect. Strokes marked .pen = 2 (PEN2) .. MAX_PEN
+   *  are written after pen 1's, each pen's after a pen change; opts.penNames[n] names pen n in the comments. With printer.dry_run the pen is still clamped at the writing height, but every stroke
    *  is drawn DRY_RUN_LIFT mm higher, so the same file runs without touching the paper.
    *  opts.pages: the next pages' passes, written in the same file: after each page the pen goes well up to the back of
    *  the plate (a sliding bed comes forward), a tune plays (Bambu) and the printer waits for a new sheet where the last
@@ -1278,7 +1282,7 @@
     const ownPause = /^(M0|M25|M226|M601|PAUSE|M400 U1)$/.test(pr.pause) ? pr.pause : ""; // the only pauses ever written
     if (book.length > 1 && (opts.reach || pr.pause !== ownPause))
       throw new WriteError("Several pages in one file can't be written for this printer. Save the pages one by one instead.");
-    if (book.length > 1 && book.some(ps => ps.some(s => s.strokes.some(st => st.pen === PEN2))))
+    if (book.length > 1 && book.some(ps => ps.some(s => s.strokes.some(st => penOf(st) > 1))))
       throw new WriteError("A second pen can't be used with all pages in one file. Save the pages one by one, or remove the *second pen* marks.");
     const f = v => v.toFixed(2), i = v => String(Math.round(v)); // pauses and feeds as whole numbers
     // Final guard on every move: the point inside the bed and outside every keep-out (NaN fails too), and the straight line
@@ -1303,7 +1307,7 @@
     const up = z(pr.z_lift + dz), touch = z(pr.z_draw); // touch: where a pen is clamped
     const settle = pr.settle_ms >= 1 ? [`G4 P${i(pr.settle_ms)}`] : [];
     const travel = `F${i(pr.travel_feed)}`;
-    let strokeNo = 0;
+    let strokeNo = 0, lined = false; // lined: a line drawn with the clamped pen (dots alone aren't): only then the printer's own pause
     const frac = n => (Math.imul(n, 0x9e3779b1) >>> 0) / 4294967296; // deterministic 0..1 per stroke
     const oneLine = h => Array.from(String(h), c => (c.codePointAt(0) < 32 || c.codePointAt(0) === 0x7f || c.codePointAt(0) === 0x85 || c.codePointAt(0) === 0x2028 || c.codePointAt(0) === 0x2029 ? " " : c)).join("");
     const out = header.map(h => "; " + oneLine(h)); // a header can never add a command line
@@ -1327,8 +1331,9 @@
       return out.join("\n") + "\n";
     }
     const sound = pr.sounds && SOUND_PRINTERS.has(pr.model) ? name => tune(pr.model, name) : () => [];
-    // pen 1's strokes first, then pen 2's (planPasses allows a second pen only in a single pass)
-    const order = ps => [...ps.strokes.filter(s => s.pen !== PEN2), ...ps.strokes.filter(s => s.pen === PEN2)];
+    // pen 1's strokes first, then pen 2's, and so on, each in its own order (planPasses allows more pens only in a single pass)
+    const order = ps => ps.strokes.slice().sort((a, b) => penOf(a) - penOf(b));
+    const penName = n => (opts.penNames && typeof opts.penNames[n] === "string" ? ` (${oneLine(opts.penNames[n].slice(0, 40))})` : ""); // a name can never add a command line
     // The pen goes lower toward the front, in step with how far below the clamping point it is (press_bottom by a page's
     // height), never higher: a bed a little lower toward the front would otherwise leave the last lines faint.
     const bedY = (pt, shift) => p.y + shift + p.height - pt[1] - pr.offset_y, firstPt = order(passes[0])[0][0];
@@ -1337,7 +1342,8 @@
     // pen-down for writing, d = the dry run's lift; and where pen 2 is clamped, at the writing height itself)
     const pressed = (pt, shift, d = 0) => z(Math.ceil((round2(pr.z_draw) + d - press(pt, shift)) * 100 - 1e-6) / 100);
     const down = (pt, shift) => pressed(pt, shift, dz);
-    const firstPen2 = passes.length === 1 && passes[0].strokes.some(s => s.pen !== PEN2) ? passes[0].strokes.find(s => s.pen === PEN2) : null;
+    const pens = [...new Set(order(passes[0]).map(penOf))]; // in the order they write (one pass: see above)
+    const firstOf = passes.length === 1 ? new Map(pens.slice(1).map(n => [order(passes[0]).find(s => penOf(s) === n), n])) : new Map();
     out.push("G90", ...(pr.dialect === "bambu" ? ["G21"] : []), ...sound("start"), home); // always home: every move after this assumes a known position
     out.push("M104 S0"); // nozzle heater off: nothing here needs heat, and the pen holder sits next to the hotend
     const area = (w, h) => { // the nozzle positions of everything written (every page), a little wider, on the bed
@@ -1367,7 +1373,8 @@
       "; place the paper: the first letter goes right under the pen holder", ...sound("pause"),
       ...(pr.wait_resume && ownPause ? ["; then resume the print on the printer: it may park the head meanwhile, and both heaters go off again after",
         ownPause, "M104 S0", "M140 S0", z(pr.z_draw + CLEARANCE), ...g0(order(passes[0])[0][0], 0)] : [wait(pr.paper_pause_s)]),
-      ...sound("resume"), touch, "; attach the pen: slide it down until it touches the paper, then clamp it", ...sound("pause"),
+      ...sound("resume"), touch, ...(pens.length > 1 ? [`; pen ${pens[0]}${penName(pens[0])} first, ${pens.length} pens in all`] : []),
+      "; attach the pen: slide it down until it touches the paper, then clamp it", ...sound("pause"),
       wait(pr.pen_pause_s), up, ...sound("resume")); // resume tune only once the pen is lifted off the paper
     book.forEach((passes, pg) => {
       if (pg) { // a new sheet: the pen well up and out of the way at the back of the plate (a bed that slides comes forward)
@@ -1389,14 +1396,20 @@
           `; slide the paper ${ps.shift - passes[k - 1].shift} mm toward the back until the last mark written is right under the pen`,
           ...sound("pause"), wait(pr.shift_pause_s), ...sound("resume"), up);
         for (const s of order(ps)) {
-          // Pen change, like the start: head well up while pen 1 comes out, then down to the writing height for pen 2.
-          // The only tune plays with the head up, never with a pen on the paper.
-          if (s === firstPen2) out.push(z(Math.max(pr.z_draw + CLEARANCE, pr.z_lift + dz)), ...g0(s[0], ps.shift),
-            "; PEN CHANGE: take pen 1 out of the holder", ...sound("pause"), wait(pr.pen_pause_s),
-            pressed(s[0], ps.shift), "; put pen 2 in: slide it down until it touches the paper, then clamp it", wait(pr.pen_pause_s), up, ...sound("resume"));
+          // Pen change, like the start: head well up while the last pen comes out (the printer's own pause till resumed
+          // when asked for, like placing the paper: it may park the head, so it comes back after), then down to the
+          // writing height for the next pen, timed: the head must stay over the paper. Tunes only with the head up.
+          const next = firstOf.get(s);
+          if (next) {
+            const prev = pens[pens.indexOf(next) - 1], high = z(Math.max(pr.z_draw + CLEARANCE, pr.z_lift + dz));
+            out.push(high, ...g0(s[0], ps.shift), `; PEN CHANGE: take pen ${prev} out of the holder, then get pen ${next}${penName(next)}`, ...sound("pause"),
+              ...(pr.wait_resume && ownPause && lined ? ["; then resume the print on the printer: it may park the head meanwhile, and both heaters go off again after",
+                ownPause, "M104 S0", "M140 S0", high, ...g0(s[0], ps.shift)] : [wait(pr.pen_pause_s)]),
+              pressed(s[0], ps.shift), `; put pen ${next} in${penName(next)}: slide it down until it touches the paper, then clamp it`, wait(pr.pen_pause_s), up, ...sound("resume"));
+          }
           out.push(...g0(s[0], ps.shift), down(s[0], ps.shift), ...settle);
           const feed = Math.min(12000, pr.draw_feed * (0.85 + 0.3 * frac(++strokeNo))); // a hand's speed varies stroke to stroke
-          for (let j = 1; j < s.length; j++) out.push(`G1 ${xy(s[j], ps.shift)}` + (j === 1 ? ` F${i(feed)}` : ""));
+          for (let j = 1; j < s.length; j++) { out.push(`G1 ${xy(s[j], ps.shift)}` + (j === 1 ? ` F${i(feed)}` : "")); lined = true; }
           out.push(up, ...settle);
         }
       });
@@ -1453,5 +1466,5 @@
   return { WriteError, SOUND_PRINTERS, LEVEL_PRINTERS, LEVEL_SAVED, TUNES, BAMBU_TUNES, tuneOf, PRINTERS, PRINTER_GROUPS, PAPERS, LIMITS, DEFAULT_SETTINGS, BED_INSET, CLEARANCE, MAX_WORD, SLIDE_HOVER,
     MIN_PEN_LIFT, validate, resolve, reach, writingArea, shifted, words, layout, extent, checkBounds, planPasses,
     toGcode, reachCheck, REACH_WAIT_S, passNote, describe, capacity, layoutPages, MAX_PAGES, offsetTest, offsetFromTest, offsetTestMarks, placePaper, penRange,
-    lineGrid, headerWords, rulingLetters, PEN2, DRY_RUN_LIFT, MARGIN_LINE_GAP, WORD_SIZE, GLYPH_CHARS, glyph, pieces, handOf };
+    lineGrid, headerWords, rulingLetters, PEN2, MAX_PEN, DRY_RUN_LIFT, MARGIN_LINE_GAP, WORD_SIZE, GLYPH_CHARS, glyph, pieces, handOf };
 });

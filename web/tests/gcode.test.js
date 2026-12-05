@@ -1010,7 +1010,7 @@ test("_underline_ and *second pen* marks: parsed per word, underlined under the 
   // pen 2: all of pen 1 first, then a pen change (head up, pen 1 out; head down, pen 2 in), then pen 2
   const out = run(G.DEFAULT_SETTINGS, "Plain words first, *then the red part* and plain again.\nMore plain text.", 6);
   simulate(out.gcode, out.cfg);
-  const g = out.gcode.split("\n"), change = g.indexOf("; PEN CHANGE: take pen 1 out of the holder");
+  const g = out.gcode.split("\n"), change = g.findIndex(l => l.startsWith("; PEN CHANGE: take pen 1 out of the holder, then get pen 2"));
   assert.ok(change > 0, "a pen change");
   const pr = out.cfg.printer, touch = `G1 Z${pr.z_draw.toFixed(2)} F${pr.z_feed}`;
   const pen2 = out.passes[0].strokes.filter(s => s.pen === G.PEN2).length, pen1 = out.passes[0].strokes.length - pen2;

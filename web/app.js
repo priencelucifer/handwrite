@@ -3,7 +3,7 @@
 (() => {
   "use strict";
   const E = HWEngine, G = HWGcode, $ = id => document.getElementById(id);
-  const STORE = { settings: "hw.settings", text: "hw.text", seed: "hw.seed", edits: "hw.edits", toured: "hw.toured", tips: "hw.tips", more: "hw.more" };
+  const STORE = { drawing: "hw.drawing", settings: "hw.settings", text: "hw.text", seed: "hw.seed", edits: "hw.edits", toured: "hw.toured", tips: "hw.tips", more: "hw.more" };
   const load = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } };
   const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage off: settings last this session */ } };
 
@@ -35,6 +35,7 @@
     startLine: 1,       // save the page from this line on (the pen ran out or the run stopped mid-page)
     rerolls: new Map(), // a word's original seed -> how often it was clicked to be written again
     edits: loadEdits(), // word key ("word|n", see G.words) -> {dx, dy, size, style}: changes made in the preview
+    drawing: (d => (d && typeof d.xml === "string" && typeof d.name === "string" ? { name: d.name, xml: d.xml, fill: Number.isFinite(d.fill) && d.fill >= 0 && d.fill <= 5 ? d.fill : 1, data: null } : null))(load(STORE.drawing, null)), // an SVG drawn instead of the text
   };
   { // older saves named the 13 originals "9" or "p:9"
     const st = String(state.settings.writing.style), old = /^(?:p:)?(d+)$/.exec(st);
@@ -220,6 +221,7 @@
 
   /** How much fits, worked out instantly from the settings (no handwriting needed). Returns the estimate or null. */
   function updateCapacity() {
+    if (state.drawing) { $("capacity").textContent = ""; return null; }
     let cfg;
     try { cfg = G.resolve(state.settings); } catch { $("capacity").textContent = ""; return null; }
     const paras = G.words(source().clean, state.seed, state.settings.writing.code === true, cfg.writing.mistakes, slipsOf(cfg.writing)), n = paras.flat().filter(w => !w.struck).length;
@@ -253,6 +255,7 @@
     keep(STORE.settings, state.settings); keep(STORE.text, state.text); keep(STORE.seed, state.seed);
     let cfg;
     try { cfg = G.resolve(state.settings); } catch (e) { return fail(e); } // says which setting, and quickFix may offer the fix
+    if (state.drawing) return renderDrawing(cfg, token);
     const style = styleOf(cfg.writing.style);
     if (!style) return fail(new Error("That handwriting style is gone. Pick another one."));
     const { clean, dropped } = source(), head = cleanOf(cfg.writing.header);
@@ -336,8 +339,184 @@
     else if (pages.length > 1) tipOnce("pages", `Your text runs onto ${pages.length} pages. Use the arrows above the preview to see each one, and Save all ${pages.length} pages in one file: the printer waits for a new sheet after each page.`);
   }
 
-  /** The page on screen: {cfg, lines, passes}, or null. */
-  const cur = () => state.view ? { cfg: state.view.cfg, ...state.view.pages[state.page] } : null;
+  // ---------- drawings: an SVG picture, one pen per colour (the geometry is in drawing.js) ----------
+  const DR = HWDrawing, SVGNS = "http://www.w3.org/2000/svg";
+  const keepDrawing = () => keep(STORE.drawing, state.drawing && { name: state.drawing.name, xml: state.drawing.xml, fill: state.drawing.fill });
+  /** An SVG file -> what can be drawn of it: {box: [x, y, w, h], xml: a clean copy sized to the box (no scripts, event
+   *  handlers, links out or animation), vectors: [{pts, rgb, fill}] (outlines in box units), colors: [[rgb, weight]]}.
+   *  The browser lays it out off screen to read every shape's place and colour (transforms, CSS, inherited styles). */
+  function readSvg(text) {
+    const doc = new DOMParser().parseFromString(text, "image/svg+xml"), root = doc.documentElement;
+    if (!root || root.localName !== "svg" || root.namespaceURI !== SVGNS || doc.getElementsByTagName("parsererror").length)
+      throw new G.WriteError("That file isn't an SVG drawing, or it's damaged.");
+    for (const el of [...root.querySelectorAll("script, foreignObject, animate, animateMotion, animateTransform, set, iframe")]) el.remove();
+    for (const el of [root, ...root.querySelectorAll("*")]) for (const a of [...el.attributes]) {
+      const n = a.name.toLowerCase(), v = a.value.trim().toLowerCase();
+      if (n.startsWith("on") || (/(^|:)href$/.test(n) && !v.startsWith("#") && !v.startsWith("data:image/")) || /url\(\s*['"]?\s*(?!#)/.test(v)) el.removeAttribute(a.name);
+    }
+    for (const st of root.querySelectorAll("style")) st.textContent = st.textContent.replace(/@import[^;]*;?/gi, "").replace(/url\(\s*(?!['"]?#)[^)]*\)/gi, "none");
+    const host = document.createElement("div");
+    host.setAttribute("aria-hidden", "true");
+    host.style.cssText = "position:fixed;left:-100000px;top:0;width:800px;height:800px;overflow:hidden;opacity:0;pointer-events:none";
+    const svg = document.importNode(root, true);
+    host.append(svg); document.body.append(host);
+    try {
+      const vb = svg.viewBox.baseVal;
+      let box = vb && vb.width > 0 && vb.height > 0 ? [vb.x, vb.y, vb.width, vb.height] : null;
+      if (!box && svg.hasAttribute("width") && svg.hasAttribute("height")) { const w = svg.width.baseVal.value, h = svg.height.baseVal.value; if (w > 0 && h > 0) box = [0, 0, w, h]; }
+      if (!box) { const b = svg.getBBox(); if (b.width > 0 && b.height > 0) box = [b.x, b.y, b.width, b.height]; }
+      if (!box || !box.every(Number.isFinite)) throw new G.WriteError("This drawing has no size to fit on the page.");
+      svg.setAttribute("viewBox", box.join(" ")); svg.setAttribute("width", box[2]); svg.setAttribute("height", box[3]);
+      const xml = new XMLSerializer().serializeToString(svg);
+      const toRoot = svg.getScreenCTM().inverse(), step = Math.max(box[2], box[3]) / 1500, rect = [box[0], box[1], box[0] + box[2], box[1] + box[3]];
+      const probe = document.createElementNS(SVGNS, "path"), vectors = [], colors = [];
+      svg.append(probe);
+      const sample = (el, step) => { // points along a shape, in its own units
+        const L = el.getTotalLength(), n = Math.min(20000, Math.ceil(L / step));
+        if (!(L > 0)) return [];
+        return Array.from({ length: n + 1 }, (_, i) => { const p = el.getPointAtLength(L * i / n); return [p.x, p.y]; });
+      };
+      const outlines = (el, step) => { // each separate line of a shape, in its own units
+        const t = el.localName, num = k => el[k].baseVal.value;
+        if (t === "line") return [[[num("x1"), num("y1")], [num("x2"), num("y2")]]];
+        if (t === "polyline" || t === "polygon") { const p = [...el.points].map(q => [q.x, q.y]); return p.length ? [t === "polygon" ? [...p, p[0]] : p] : []; }
+        if (t === "rect" && !(num("rx") > 0) && !(num("ry") > 0)) { const x = num("x"), y = num("y"), w = num("width"), h = num("height"); return w > 0 && h > 0 ? [[[x, y], [x + w, y], [x + w, y + h], [x, y + h], [x, y]]] : []; }
+        if (t !== "path") return [sample(el, step)];
+        const out = [];
+        let at = [0, 0];
+        for (const s of DR.splitPath(el.getAttribute("d") || "")) {
+          const x = s.rel ? at[0] + s.x : s.x, y = s.rel ? at[1] + s.y : s.y;
+          probe.setAttribute("d", `M ${x} ${y}${s.tail}`);
+          const L = probe.getTotalLength(), end = L > 0 ? probe.getPointAtLength(L) : { x, y };
+          at = [end.x, end.y];
+          if (L > 0) out.push(sample(probe, step));
+        }
+        return out;
+      };
+      const hidden = el => { for (let n = el; n && n !== svg; n = n.parentElement) { const c = getComputedStyle(n); if (c.display === "none" || +c.opacity === 0) return true; } return getComputedStyle(el).visibility !== "visible"; };
+      for (const el of svg.querySelectorAll("path, rect, circle, ellipse, line, polyline, polygon")) {
+        if (el === probe || el.closest("defs, clipPath, mask, symbol, marker, pattern") || hidden(el)) continue;
+        const cs = getComputedStyle(el), stroke = DR.parseColor(cs.stroke), fill = DR.parseColor(cs.fill);
+        const stroked = stroke && stroke[3] * +cs.strokeOpacity > 0.1 && parseFloat(cs.strokeWidth) > 0;
+        const filled = fill && fill[3] * +cs.fillOpacity > 0.1 && el.localName !== "line";
+        if (!stroked && !filled) continue;
+        const m = toRoot.multiply(el.getScreenCTM()), scale = Math.sqrt(Math.abs(m.a * m.d - m.b * m.c));
+        if (!(scale > 0)) continue;
+        for (const pts of outlines(el, step / scale))
+          for (const piece of DR.clip(pts.map(([x, y]) => [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f]), rect))
+            vectors.push({ pts: piece, rgb: stroked ? stroke : fill, fill: !stroked });
+        if (stroked) colors.push([stroke.slice(0, 3), 1e9]);
+        if (filled) colors.push([fill.slice(0, 3), 1e9]);
+      }
+      return { box, xml, vectors, colors };
+    } finally { host.remove(); }
+  }
+  /** The drawing's coloured areas (strokes left out) as pixels, k mm per unit, along the fill lines sp mm apart:
+   *  {rows: RGBA per line, px: pixels per mm, wmm, colors: [[rgb, pixels]] (the picture's main colours)}. */
+  async function rasterRows(data, k, sp) {
+    const wmm = data.box[2] * k, hmm = data.box[3] * k, px = Math.min(10, Math.max(3, 4 / sp), Math.sqrt(16e6 / (wmm * hmm)));
+    const W = Math.max(1, Math.round(wmm * px)), H = Math.max(1, Math.round(hmm * px));
+    const svg = new DOMParser().parseFromString(data.xml, "image/svg+xml").documentElement;
+    svg.setAttribute("width", W); svg.setAttribute("height", H); svg.setAttribute("preserveAspectRatio", "none");
+    const st = document.createElementNS(SVGNS, "style"); st.textContent = "*{stroke:none!important}"; svg.append(st);
+    const img = new Image();
+    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(svg)); // as an image: nothing in it runs or loads
+    await img.decode();
+    const c = Object.assign(document.createElement("canvas"), { width: W, height: H }), g = c.getContext("2d", { willReadFrequently: true });
+    g.drawImage(img, 0, 0, W, H);
+    const rows = [], hist = new Map();
+    let total = 0;
+    for (let y = sp / 2; y < hmm; y += sp) {
+      const d = g.getImageData(0, Math.min(H - 1, Math.floor(y * px)), W, 1).data;
+      rows.push(d);
+      for (let i = 0; i < d.length; i += 4) if (d[i + 3] >= 250) {
+        const key = (d[i] >> 4) << 8 | (d[i + 1] >> 4) << 4 | d[i + 2] >> 4, h = hist.get(key) || [0, 0, 0, 0];
+        h[0] += d[i]; h[1] += d[i + 1]; h[2] += d[i + 2]; h[3]++; hist.set(key, h); total++;
+      }
+    }
+    const colors = [...hist.values()].filter(h => h[3] >= 0.005 * total).map(h => [[h[0] / h[3], h[1] / h[3], h[2] / h[3]], h[3]]);
+    return { rows, px, wmm, colors };
+  }
+  /** Lay out the drawing on the page: a "line" of strokes per pen, lightest pen first. */
+  async function renderDrawing(cfg, token) {
+    const dr = state.drawing;
+    $("skipped").hidden = $("editsNote").hidden = true;
+    setBusy(true, "Reading the drawing");
+    try {
+      if (!dr.data) dr.data = readSvg(dr.xml);
+      const area = G.writingArea({ ...cfg, paper: { ...cfg.paper, slide: false } });
+      if (!(area[2] - area[0] > 5 && area[3] - area[1] > 5)) throw new G.WriteError("There's no room to draw on this paper: the pen can't reach it, or the borders are too big.");
+      const f = DR.fit(dr.data.box, area), sp = dr.fill, raster = sp > 0 ? await rasterRows(dr.data, f.k, sp) : null;
+      if (token !== renderToken) return;
+      const palette = DR.palette([...dr.data.colors, ...(raster ? raster.colors : [])]), byPen = new Map();
+      const add = (pen, st) => { if (pen && st.length > 1) { if (!byPen.has(pen)) byPen.set(pen, []); byPen.get(pen).push(st); } };
+      for (const v of dr.data.vectors) if (!(v.fill && raster)) add(DR.penFor(palette, v.rgb), DR.simplify(v.pts.map(f.at), 0.03));
+      if (raster) {
+        const [ox, oy] = f.at(dr.data.box), seen = new Map();
+        const rows = raster.rows.map(d => {
+          const out = new Uint8Array(d.length / 4);
+          for (let i = 0, j = 0; i < d.length; i += 4, j++) if (d[i + 3] >= 128) {
+            const key = d[i] << 16 | d[i + 1] << 8 | d[i + 2];
+            if (!seen.has(key)) seen.set(key, DR.penFor(palette, [d[i], d[i + 1], d[i + 2]]));
+            out[j] = seen.get(key);
+          }
+          return out;
+        });
+        for (const [pen, strokes] of DR.hatch(rows, raster.px, sp))
+          for (const st of strokes) add(pen, st.map(([x, y]) => [ox + Math.min(x, raster.wmm), oy + y]));
+      }
+      const used = [...byPen.keys()].sort((a, b) => a - b);
+      if (!used.length) throw new G.WriteError("Nothing in this drawing can be drawn: it has no lines or coloured areas (white is left as paper).");
+      const lines = used.map((pen, i) => DR.order(byPen.get(pen)).map(st => Object.assign(st, { pen: i + 1 })));
+      for (const ln of lines) ln.baseline = G.extent(ln)[1];
+      const pens = used.map(p => palette[p - 1]);
+      state.view = { cfg, pages: [{ lines, passes: G.planPasses(lines, cfg) }], pens };
+    } catch (e) {
+      if (token === renderToken) fail(e instanceof G.WriteError ? e : new G.WriteError(`The drawing couldn't be read: ${e && e.message || e}`));
+      return;
+    }
+    const pens = state.view.pens;
+    $("count").textContent = `${pens.length} pen${pens.length === 1 ? "" : "s"}`;
+    $("pens").textContent = "";
+    pens.forEach(p => {
+      const li = document.createElement("li"), sw = Object.assign(document.createElement("span"), { className: "sw" });
+      sw.style.background = p.hex; li.append(sw, `${p.name} (${p.hex})`); $("pens").append(li);
+    });
+    hover = null; state.page = 0; state.error = "";
+    setBusy(false, "Ready");
+    draw(); updateSummary();
+  }
+  function syncDrawing() {
+    const d = state.drawing;
+    $("textPart").hidden = !!d; $("drawingPart").hidden = !d; $("svgTip").hidden = !!d;
+    $("textTitle").textContent = d ? "Drawing" : "Text";
+    $("openSvg").textContent = d ? "Choose another SVG" : "Draw an SVG picture instead";
+    $("startLine").closest(".row").hidden = !!d; // a drawing is saved whole
+    if (d) { $("drawingName").textContent = d.name; $("fillSpacing").value = d.fill; } else { $("pens").textContent = ""; $("count").textContent = ""; }
+  }
+  $("openSvg").onclick = () => $("svgFile").click();
+  $("svgFile").onchange = async () => {
+    const file = $("svgFile").files[0];
+    $("svgFile").value = "";
+    if (!file) return;
+    try {
+      if (file.size > 5e6) throw new G.WriteError("That SVG is too big: 5 MB at most.");
+      const data = readSvg(await file.text());
+      state.drawing = { name: file.name, xml: data.xml, fill: state.drawing ? state.drawing.fill : 1, data };
+    } catch (e) { return fail(e instanceof G.WriteError ? e : new G.WriteError(`That SVG couldn't be read: ${e && e.message || e}`)); }
+    keepDrawing();
+    state.startLine = 1; $("startLine").value = 1;
+    select(null); syncDrawing(); scheduleRender(0);
+  };
+  $("removeDrawing").onclick = () => { state.drawing = null; keepDrawing(); syncDrawing(); scheduleRender(0); };
+  $("fillSpacing").addEventListener("input", () => {
+    const v = +$("fillSpacing").value;
+    if (!state.drawing || $("fillSpacing").value === "" || !(v >= 0 && v <= 5)) return;
+    state.drawing.fill = v === 0 ? 0 : Math.max(0.2, v); keepDrawing(); scheduleRender(400);
+  });
+
+  /** The page on screen: {cfg, lines, passes, pens (a drawing's)}, or null. */
+  const cur = () => state.view ? { cfg: state.view.cfg, pens: state.view.pens, ...state.view.pages[state.page] } : null;
   const pageFile = (k, n) => `${String(k + 1).padStart(n >= 10 ? 2 : 1, "0")}_page.gcode`; // 01.. so 10 sorts after 9
 
   function fail(e, prefix = "") {
@@ -387,8 +566,8 @@
   }
   const escapeHtml = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-  /** True if the file swaps pens: pen 1 and pen 2 (*marked*) strokes in it (only ever in one pass). */
-  const penChange = passes => passes.length === 1 && passes[0].strokes.some(s => s.pen === G.PEN2) && passes[0].strokes.some(s => s.pen !== G.PEN2);
+  /** How often the file swaps pens: pen 1 and pen 2 (*marked*) strokes, or a drawing's colours (only ever in one pass). */
+  const penChange = passes => (passes.length === 1 ? new Set(passes[0].strokes.map(s => s.pen || 1)).size - 1 : 0);
   /** What a file spends before it writes: homing (+40 s), measuring the bed (about a minute and a half), the paper and pen pauses. */
   const startTime = pr => 40 + pr.paper_pause_s + pr.pen_pause_s +
     (pr.level && G.LEVEL_PRINTERS.has(pr.model) && !G.LEVEL_SAVED.has(G.LEVEL_PRINTERS.get(pr.model)) ? 90 : 0);
@@ -406,7 +585,7 @@
       last = s[s.length - 1]; lifts++;
     }
     const zTime = 2 * Math.abs(pr.z_lift - pr.z_draw) / pr.z_feed * 60 + 2 * pr.settle_ms / 1000;
-    const change = penChange(passes) ? 1 : 0;
+    const change = penChange(passes);
     const sec = draw / pr.draw_feed * 60 * 1.3 + travel / pr.travel_feed * 60 * 1.5 + lifts * zTime +
       startTime(pr) + pr.pen_pause_s * 2 * change + (passes.length - 1) * pr.shift_pause_s;
     if (pr.sounds && G.SOUND_PRINTERS.has(pr.model)) { // each tune: a 1 s wait, then its lines (10 ms units, the longest channel)
@@ -498,19 +677,20 @@
     const v = cur();
     if (v) {
       ctx.setLineDash([]); ctx.lineWidth = Math.max(0.8, 0.5 * s); ctx.lineCap = ctx.lineJoin = "round";
-      const from = startLine(v), paths = [new Path2D(), new Path2D(), new Path2D()]; // already written, pen 1, pen 2
+      const from = startLine(v), paths = new Map(); // colour -> path: already written, pen 1, pen 2 (or a drawing's pens)
+      const inkOf = (k, st) => (k < from - 1 ? "#C9C2B5" : state.view.pens ? state.view.pens[(st.pen || 1) - 1].hex : st.pen === G.PEN2 ? "#B23A2B" : "#1B2A6B");
       const [ox, oy] = drag && drag.kind === "word" && drag.moved ? drag.delta : [0, 0];
       v.lines.forEach((ln, k) => {
         const lifted = new Set(); // strokes of the selected words while they are being dragged
         if (ox || oy) for (const w of ln.words || []) if (sel.keys.includes(w.key)) for (let j = w.s0; j < w.s1; j++) lifted.add(j);
         ln.forEach((st, j) => {
-          const path = paths[k < from - 1 ? 0 : st.pen === G.PEN2 ? 2 : 1], ax = lifted.has(j) ? ox : 0, ay = lifted.has(j) ? oy : 0;
+          const c = inkOf(k, st), path = paths.get(c) || paths.set(c, new Path2D()).get(c), ax = lifted.has(j) ? ox : 0, ay = lifted.has(j) ? oy : 0;
           path.moveTo(pX(st[0][0] + ax), pY(st[0][1] + ay));
           if (st.length === 1) path.lineTo(pX(st[0][0] + ax) + 0.01, pY(st[0][1] + ay));
           for (let i = 1; i < st.length; i++) path.lineTo(pX(st[i][0] + ax), pY(st[i][1] + ay));
         });
       });
-      ["#C9C2B5", "#1B2A6B", "#B23A2B"].forEach((c, j) => { ctx.strokeStyle = c; ctx.stroke(paths[j]); });
+      for (const [c, path] of paths) { ctx.strokeStyle = c; ctx.stroke(path); }
       const outline = ([a, b2, c, d], fill, width, dash = []) => {
         ctx.setLineDash(dash); ctx.fillStyle = fill; ctx.fillRect(pX(a) - 3, pY(b2) - 3, (c - a) * s + 6, (d - b2) * s + 6);
         ctx.strokeStyle = "#22367A"; ctx.lineWidth = width; ctx.strokeRect(pX(a) - 3, pY(b2) - 3, (c - a) * s + 6, (d - b2) * s + 6); ctx.setLineDash([]);
@@ -1194,12 +1374,13 @@
       catch (e) { if (from > 1) e.message = `Can't start at line ${from}: ${e.message}`; throw e; }
       gcode = G.toGcode(passes, out, [...G.describe(out, state.seed), ...(n > 1 ? [`page ${state.page + 1} of ${n}`] : []),
         ...(from > 1 ? [`starts at line ${from} of the page: lines 1 to ${from - 1} were written before`] : []),
-        `estimated time: about ${eta({ cfg: out, passes }).dur} (including pauses)`]);
+        ...(v.pens ? [`drawing ${state.drawing.name}`, `pens: ${v.pens.map((p, k) => `${k + 1} ${p.name} ${p.hex}`).join(", ")}`] : []),
+        `estimated time: about ${eta({ cfg: out, passes }).dur} (including pauses)`], v.pens ? { penNames: Object.fromEntries(v.pens.map((p, k) => [k + 1, p.name])) } : {});
     } catch (e) {
       if (from > 1) { $("error").hidden = false; $("error").textContent = e.message; return; } // keep the page on screen
       return fail(e);
     }
-    const name = tagged(n > 1 ? pageFile(state.page, n) : `handwriting-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}.gcode`, from);
+    const name = tagged(n > 1 ? pageFile(state.page, n) : `${v.pens ? "drawing" : "handwriting"}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}.gcode`, from);
     const where = await download(gcode, name, "text/plain");
     if (!where) return;
     const t = eta({ cfg: v.cfg, passes });
@@ -1369,7 +1550,11 @@
         (pr.wait_resume && pr.pause ? `Then the head moves over the first letter and the printer pauses: put the paper where the preview shows, tape it down, and resume on the printer.${/^M400 U1$/.test(pr.pause) ? " (The nozzle warms while it's paused, so don't wait long.)" : ""}`
           : `Then the head moves over the first letter and waits ${pr.paper_pause_s} s: now put the paper where the preview shows and tape it down.`),
       `The head lowers and waits ${pr.pen_pause_s} s: slide the pen down until it touches the paper, then clamp it.`);
-    if (penChange(v.passes)) steps.push(`When the first pen is done, the head rises and waits ${pr.pen_pause_s} s: take that pen out. Then it lowers and waits ${pr.pen_pause_s} s: slide the second pen in until it touches the paper, and clamp it.`);
+    const changes = penChange(v.passes), pens = state.view && state.view.pens;
+    if (pens && pens.length > 1) steps.splice(steps.length - 1, 0, `Pens, in order: ${pens.map((p, k) => `${k + 1} ${p.name}`).join(", ")}. Put pen 1 in first.`);
+    if (changes) steps.push(`${changes > 1 ? "Each time a pen is done" : "When the first pen is done"}, the head rises and ` +
+      (pr.wait_resume && pr.pause ? "the printer pauses: take that pen out, then resume on the printer." : `waits ${pr.pen_pause_s} s: take that pen out.`) +
+      ` Then it lowers and waits ${pr.pen_pause_s} s: slide the next pen in until it touches the paper, and clamp it.`);
     if (v.passes.length > 1) steps.push(G.passNote(v.passes) + ` You have ${pr.shift_pause_s} s each time.`);
     if (pages > 1) steps.push(`${pageChange(pr)} That's ${pages - 1} times. Take the page out, leaving the pen clamped, and tape the new sheet down. ` +
       (pr.pause ? "Wait until the printer shows it's paused before you reach in, and resume it on its screen or web page. While paused it may park the head; it brings it back when resumed." + (pr.pause === "M400 U1" ? " The nozzle warms while it's paused, right beside the pen holder: resume as soon as the sheet is in." : "")
@@ -1466,6 +1651,7 @@
     const saved = load(STORE.settings, null);
     if (saved && saved.paper && saved.paper.slide === undefined) try { Object.assign(P_(), G.placePaper(G.resolve(state.settings))); } catch { /* render explains */ }
   }
+  syncDrawing();
   render(); // first, so the page's words are queued before the style previews
   buildStyles();
 })();

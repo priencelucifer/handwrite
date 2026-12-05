@@ -343,6 +343,10 @@
 
   .btn.place { width: 100%; margin-top: 10px; font-size: 14px; }
   .btn.wide { width: 100%; margin-top: 14px; font-size: 14px; }
+  .drawing-name { margin-top: 0; overflow-wrap: anywhere; color: var(--text); }
+  .pens { margin: 8px 0 0; padding-left: 24px; font-size: 13px; color: var(--text-2); }
+  .pens li { margin-top: 4px; }
+  .pens .sw { display: inline-block; width: 14px; height: 14px; border-radius: 50%; margin-right: 8px; vertical-align: -2px; border: 1px solid var(--line); }
   .btn.place::before { content: ""; flex: none; width: 18px; height: 18px; background: currentColor;
     -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='8'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M12 2v3M12 19v3M2 12h3M19 12h3'/%3E%3C/svg%3E") center / 18px no-repeat;
     mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='8'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M12 2v3M12 19v3M2 12h3M19 12h3'/%3E%3C/svg%3E") center / 18px no-repeat; }
@@ -587,7 +591,8 @@
   <aside>
     <div class="scroll">
       <section class="card">
-        <h2>Text <span id="count" class="count"></span></h2>
+        <h2><span id="textTitle">Text</span> <span id="count" class="count"></span></h2>
+        <div id="textPart">
         <textarea id="text" spellcheck="true" aria-label="Text to write" placeholder="Type or paste what you want written"></textarea>
         <div class="row toggle"><label for="codeMode">Code</label><input type="checkbox" id="codeMode"><p class="hint">For programs: every line and indent as typed, and symbols like <code># &lt; &gt; { } = + * / _</code> written by hand</p></div>
         <div class="row" id="indentRow" hidden><label for="indent" title="How far a tab (4 spaces) at the start of a line moves it in">Indent</label>
@@ -597,6 +602,19 @@
         <p class="hint warn" id="skipped" hidden></p>
         <p class="hint" id="markupTip">Tip: <code>_underline_</code> words, or write them with a <code>*second pen*</code> (the printer pauses to swap pens).</p>
         <p class="hint" id="editsNote" hidden><span id="editsCount"></span> <button type="button" class="linkish" id="resetEdits">Reset all</button></p>
+        </div>
+        <div id="drawingPart" hidden>
+          <p class="hint drawing-name" id="drawingName"></p>
+          <div class="row"><label for="fillSpacing" title="Coloured areas are filled with lines this far apart: about your pen's width. 0: only the outlines.">Fill lines</label>
+            <div class="unit" data-unit="mm"><input type="number" id="fillSpacing" min="0" max="5" step="0.1" aria-describedby="fillHint"></div></div>
+          <p class="hint" id="fillHint">Coloured areas are filled with lines this far apart, about your pen's width. 0 draws only the outlines.</p>
+          <p class="hint">Pens, in the order they draw. The printer stops before each new pen so you can swap it:</p>
+          <ol class="pens" id="pens"></ol>
+          <button type="button" class="btn wide" id="removeDrawing">Remove the drawing and write the text</button>
+        </div>
+        <input type="file" id="svgFile" accept=".svg,image/svg+xml" hidden>
+        <button type="button" class="btn wide" id="openSvg">Draw an SVG picture instead</button>
+        <p class="hint" id="svgTip">One pen per colour: the printer pauses before each new colour so you can swap pens.</p>
       </section>
       <section class="card">
         <h2>Handwriting</h2>
@@ -763,7 +781,8 @@
 <script src="styles.js?v=513c3fb0"></script>
 <script src="engine.js?v=a4b55962"></script>
 <script src="printers.js?v=1a809415"></script>
-<script src="gcode.js?v=c7d3da4e"></script>
-<script src="app.js?v=8d39c7ac"></script>
+<script src="gcode.js?v=3fe833e1"></script>
+<script src="drawing.js?v=59b4fd22"></script>
+<script src="app.js?v=c5a17bad"></script>
 </body>
 </html>
