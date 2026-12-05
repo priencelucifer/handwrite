@@ -19,6 +19,11 @@ test("colours: parsed, merged into pens where alike, white left as paper, lighte
   assert.equal(D.penFor(pens, [254, 254, 254]), 0, "white: no pen");
   assert.equal(D.penFor(pens, [190, 40, 40]), 2);
   assert.equal(D.penFor(pens, [10, 10, 10]), 3);
+  // the user's own pens: kept as given (none merged or left out), lightest first, each knowing its place in the list
+  const mine = D.own(["#000000", "#f5d728", "#d71e23", "#d71e23"]);
+  assert.deepEqual(mine.map(p => [p.name, p.src]), [["yellow", 1], ["red", 2], ["red", 3], ["black", 0]]);
+  assert.equal(D.penFor(mine, [250, 200, 60]), 1, "orange: drawn with the nearest pen, yellow");
+  assert.equal(D.penFor(mine, [255, 255, 255]), 0, "white is still the paper");
   // more colours than pens: merged down to MAX_PENS
   const many = Array.from({ length: 30 }, (_, i) => [[(i * 53) % 256, (i * 97) % 256, (i * 31) % 200], 100]);
   assert.ok(D.palette(many).length <= D.MAX_PENS);

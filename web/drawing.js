@@ -60,6 +60,11 @@
     return groups.map(g => g.rgb.map(Math.round)).filter(c => !isPaper(c))
       .sort((a, b) => lightness(b) - lightness(a)).map(rgb => ({ rgb, hex: hex(rgb), name: nameOf(rgb) }));
   }
+  /** The user's own pens, colours "#rrggbb": [{rgb, hex, name, src: index in hexes}], lightest first like palette(). */
+  function own(hexes) {
+    return hexes.map((h, src) => { const rgb = parseColor(h).slice(0, 3); return { rgb, hex: hex(rgb), name: nameOf(rgb), src }; })
+      .sort((a, b) => lightness(b.rgb) - lightness(a.rgb));
+  }
   /** Pen number (1..) whose colour is nearest c, or 0 for the paper (c is white, or nearer white than any pen). */
   function penFor(pens, c) {
     let best = 0, bd = isPaper(c) ? 0 : distance(c, [255, 255, 255]);
@@ -187,5 +192,5 @@
     return { k, at: ([u, v]) => [ox + (u - x) * k, oy + (v - y) * k] };
   }
 
-  return { MAX_PENS, parseColor, distance, isPaper, palette, penFor, splitPath, simplify, clip, hatch, order, fit, hex, nameOf };
+  return { MAX_PENS, parseColor, distance, isPaper, palette, own, penFor, splitPath, simplify, clip, hatch, order, fit, hex, nameOf };
 });

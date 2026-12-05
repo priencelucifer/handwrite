@@ -3,7 +3,7 @@
 (() => {
   "use strict";
   const E = HWEngine, G = HWGcode, $ = id => document.getElementById(id);
-  const STORE = { drawing: "hw.drawing", settings: "hw.settings", text: "hw.text", seed: "hw.seed", edits: "hw.edits", toured: "hw.toured", tips: "hw.tips", more: "hw.more" };
+  const STORE = { drawing: "hw.drawing", pens: "hw.pens", settings: "hw.settings", text: "hw.text", seed: "hw.seed", edits: "hw.edits", toured: "hw.toured", tips: "hw.tips", more: "hw.more" };
   const load = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } };
   const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage off: settings last this session */ } };
 
@@ -36,6 +36,8 @@
     rerolls: new Map(), // a word's original seed -> how often it was clicked to be written again
     edits: loadEdits(), // word key ("word|n", see G.words) -> {dx, dy, size, style}: changes made in the preview
     drawing: (d => (d && typeof d.xml === "string" && typeof d.name === "string" ? { name: d.name, xml: d.xml, fill: Number.isFinite(d.fill) && d.fill >= 0 && d.fill <= 5 ? d.fill : 1, data: null } : null))(load(STORE.drawing, null)), // an SVG drawn instead of the text
+    // the pens the user has (own: draw with these, each colour by the nearest), or pens taken from the drawing's colours
+    pens: (p => ({ own: !!(p && p.own), list: p && Array.isArray(p.list) ? p.list.filter(h => /^#[0-9a-f]{6}$/i.test(h)).slice(0, 8) : [] }))(load(STORE.pens, null)),
   };
   { // older saves named the 13 originals "9" or "p:9"
     const st = String(state.settings.writing.style), old = /^(?:p:)?(d+)$/.exec(st);
@@ -448,7 +450,8 @@
       if (!(area[2] - area[0] > 5 && area[3] - area[1] > 5)) throw new G.WriteError("There's no room to draw on this paper: the pen can't reach it, or the borders are too big.");
       const f = DR.fit(dr.data.box, area), sp = dr.fill * 0.8 /* lines overlap a fifth of the pen: no paper between them */, raster = sp > 0 ? await rasterRows(dr.data, f.k, sp) : null;
       if (token !== renderToken) return;
-      const palette = DR.palette([...dr.data.colors, ...(raster ? raster.colors : [])]), byPen = new Map();
+      const own = state.pens.own && state.pens.list.length > 0;
+      const palette = own ? DR.own(state.pens.list) : DR.palette([...dr.data.colors, ...(raster ? raster.colors : [])]), byPen = new Map();
       const add = (pen, st) => { if (pen && st.length > 1) { if (!byPen.has(pen)) byPen.set(pen, []); byPen.get(pen).push(st); } };
       for (const v of dr.data.vectors) if (!(v.fill && raster)) add(DR.penFor(palette, v.rgb), DR.simplify(v.pts.map(f.at), 0.03));
       if (raster) {
@@ -466,6 +469,7 @@
           for (const st of strokes) add(pen, st.map(([x, y]) => [ox + Math.min(x, raster.wmm), oy + y]));
       }
       const used = [...byPen.keys()].sort((a, b) => a - b);
+      listPens(palette, used);
       if (!used.length) throw new G.WriteError("Nothing in this drawing can be drawn: it has no lines or coloured areas (white is left as paper).");
       const lines = used.map((pen, i) => DR.order(byPen.get(pen)).map(st => Object.assign(st, { pen: i + 1 })));
       for (const ln of lines) ln.baseline = G.extent(ln)[1];
@@ -477,15 +481,49 @@
     }
     const pens = state.view.pens;
     $("count").textContent = `${pens.length} pen${pens.length === 1 ? "" : "s"}`;
-    $("pens").textContent = "";
-    pens.forEach(p => {
-      const li = document.createElement("li"), sw = Object.assign(document.createElement("span"), { className: "sw" });
-      sw.style.background = p.hex; li.append(sw, `${p.name} (${p.hex})`); $("pens").append(li);
-    });
     hover = null; state.page = 0; state.error = "";
     setBusy(false, "Ready");
     draw(); updateSummary();
   }
+  /** The pens beside the drawing, in the order they draw. The user's own pens can be changed, removed and added to;
+   *  one no colour of this drawing is nearest to is left out of the file. */
+  function listPens(palette, used) {
+    const own = state.pens.own && state.pens.list.length > 0, ol = $("pens");
+    ol.textContent = "";
+    for (const p of palette) {
+      const n = used.indexOf(palette.indexOf(p) + 1), li = document.createElement("li");
+      li.value = n + 1; // its place in the drawing; 0 hides the number of a pen that isn't needed
+      if (n < 0) li.className = "unused";
+      if (own) {
+        const pick = Object.assign(document.createElement("input"), { type: "color", value: p.hex, className: "sw-pick" });
+        pick.setAttribute("aria-label", `Colour of the ${p.name} pen`);
+        pick.addEventListener("change", () => { state.pens.list[p.src] = pick.value; keepPens(); scheduleRender(0); });
+        const rm = Object.assign(document.createElement("button"), { type: "button", className: "linkish pen-rm", textContent: "Remove" });
+        rm.setAttribute("aria-label", `Remove the ${p.name} pen`);
+        rm.disabled = state.pens.list.length <= 1;
+        rm.onclick = () => { state.pens.list.splice(p.src, 1); keepPens(); scheduleRender(0); };
+        li.append(pick, ` ${p.name}`, n < 0 ? " (not needed here)" : "", " ", rm);
+      } else {
+        const sw = Object.assign(document.createElement("span"), { className: "sw" });
+        sw.style.background = p.hex; li.append(sw, `${p.name} (${p.hex})`);
+      }
+      if (n >= 0 || own) ol.append(li);
+    }
+    $("addPen").hidden = !own; $("addPen").disabled = state.pens.list.length >= DR.MAX_PENS;
+    $("ownPens").checked = own;
+  }
+  const keepPens = () => keep(STORE.pens, state.pens);
+  $("ownPens").onchange = () => {
+    state.pens.own = $("ownPens").checked;
+    // the first time: start from the pens this drawing would use
+    if (state.pens.own && !state.pens.list.length) state.pens.list = state.view && state.view.pens ? state.view.pens.map(p => p.hex) : ["#000000"];
+    keepPens(); scheduleRender(0);
+  };
+  $("addPen").onclick = () => {
+    const have = state.pens.list.map(h => h.toLowerCase());
+    state.pens.list.push(["#000000", "#d71e23", "#2350c8", "#28963c", "#f58c1e", "#f5d728", "#7d3caa", "#7d4b23", "#f078aa"].find(h => !have.includes(h)) || "#000000");
+    keepPens(); scheduleRender(0);
+  };
   function syncDrawing() {
     const d = state.drawing;
     $("textPart").hidden = !!d; $("drawingPart").hidden = !d; $("svgTip").hidden = !!d;

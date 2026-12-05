@@ -346,6 +346,9 @@
   .drawing-name { margin-top: 0; overflow-wrap: anywhere; color: var(--text); }
   .pens { margin: 8px 0 0; padding-left: 24px; font-size: 13px; color: var(--text-2); }
   .pens li { margin-top: 4px; }
+  .pens .unused { opacity: .6; list-style: none; }
+  .pens .sw-pick { width: 26px; height: 22px; padding: 0; border: 1px solid var(--line); border-radius: 4px; background: none; vertical-align: middle; cursor: pointer; }
+  .pens .pen-rm { margin-left: 6px; font-size: 12px; }
   .pens .sw { display: inline-block; width: 14px; height: 14px; border-radius: 50%; margin-right: 8px; vertical-align: -2px; border: 1px solid var(--line); }
   .btn.place::before { content: ""; flex: none; width: 18px; height: 18px; background: currentColor;
     -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='8'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M12 2v3M12 19v3M2 12h3M19 12h3'/%3E%3C/svg%3E") center / 18px no-repeat;
@@ -608,8 +611,10 @@
           <div class="row"><label for="fillSpacing" title="Your pen's line width. Coloured areas are filled with lines that overlap a little. 0: only the outlines.">Pen width</label>
             <div class="unit" data-unit="mm"><input type="number" id="fillSpacing" min="0" max="5" step="0.1" aria-describedby="fillHint"></div></div>
           <p class="hint" id="fillHint">How wide your pen draws. Coloured areas are filled with lines that overlap a little, so they come out solid. 0 draws only the outlines.</p>
-          <p class="hint">Pens, in the order they draw. The printer stops before each new pen so you can swap it:</p>
+          <div class="row toggle"><label for="ownPens">My pens</label><input type="checkbox" id="ownPens"><p class="hint">Use only the pens I have</p></div>
+          <p class="hint">Pens, in the order they draw. The printer stops before each new pen so you can swap it. With your own pens, each colour of the drawing is drawn with the nearest one:</p>
           <ol class="pens" id="pens"></ol>
+          <button type="button" class="btn small" id="addPen" hidden>Add a pen</button>
           <button type="button" class="btn wide" id="removeDrawing">Remove the drawing and write the text</button>
         </div>
         <input type="file" id="svgFile" accept=".svg,image/svg+xml" hidden>
@@ -782,7 +787,7 @@
 <script src="engine.js?v=a4b55962"></script>
 <script src="printers.js?v=1a809415"></script>
 <script src="gcode.js?v=3fe833e1"></script>
-<script src="drawing.js?v=4f35d2c7"></script>
-<script src="app.js?v=0eca39f5"></script>
+<script src="drawing.js?v=60d333dd"></script>
+<script src="app.js?v=def61a7b"></script>
 </body>
 </html>
