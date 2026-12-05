@@ -108,14 +108,20 @@
   function hatch(rows, px, spacing) {
     const byPen = new Map(); // pen -> chains: {pts, y: last line, end: x where it stopped}
     rows.forEach((row, k) => {
-      const y = (k + 0.5) * spacing, runs = [];
+      const y = (k + 0.5) * spacing, all = [], short = r => (r[2] - r[1]) / px < MIN_RUN;
       for (let i = 0; i < row.length;) {
         const pen = row[i];
         let j = i;
         while (j < row.length && row[j] === pen) j++;
-        if (pen && (j - i) / px >= MIN_RUN) runs.push([pen, i / px, j / px]);
+        // a run too short to draw joins its neighbour, not the paper: where a gradient passes from one pen to the
+        // next its pixels are dithered, pen a and pen b by turns, and dropping them all left a line of paper
+        const last = all[all.length - 1];
+        if (last && (last[0] === pen || short([pen, i, j]))) last[2] = j;
+        else if (last && short(last)) Object.assign(last, [pen, last[1], j]);
+        else all.push([pen, i, j]);
         i = j;
       }
+      const runs = all.filter(r => r[0] && !short(r)).map(([pen, i, j]) => [pen, i / px, j / px]);
       for (const [pen, a, b] of runs) {
         if (!byPen.has(pen)) byPen.set(pen, []);
         const chains = byPen.get(pen);

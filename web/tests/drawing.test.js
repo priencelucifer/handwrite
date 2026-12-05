@@ -52,6 +52,10 @@ test("fill lines: back and forth inside each colour, joined into zigzags, none o
     if (y > 3 && y < 7) assert.ok(Math.max(a, b) <= 7 + 1e-9 || Math.min(a, b) >= 13 - 1e-9, `red line across the blue at y ${y}`);
   }
   assert.ok(h.get(1).length <= 3, "red: few strokes, not one per line");
+  // where a gradient passes from one pen to the next, its pixels take the two pens by turns: still inked, edge to edge
+  const dith = D.hatch([Uint8Array.from({ length: 200 }, (_, i) => 1 + ((i * 7 + (i >> 2)) % 2))], px, sp);
+  const xs = [...dith.values()].flat().flat().map(([x]) => x);
+  assert.ok(Math.min(...xs) === 0 && Math.max(...xs) === 20, `a dithered line is drawn across (${Math.min(...xs)}..${Math.max(...xs)})`);
 });
 
 test("clip: only the parts of a line inside the drawing's box", () => {
