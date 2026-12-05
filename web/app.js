@@ -446,7 +446,7 @@
       if (!dr.data) dr.data = readSvg(dr.xml);
       const area = G.writingArea({ ...cfg, paper: { ...cfg.paper, slide: false } });
       if (!(area[2] - area[0] > 5 && area[3] - area[1] > 5)) throw new G.WriteError("There's no room to draw on this paper: the pen can't reach it, or the borders are too big.");
-      const f = DR.fit(dr.data.box, area), sp = dr.fill, raster = sp > 0 ? await rasterRows(dr.data, f.k, sp) : null;
+      const f = DR.fit(dr.data.box, area), sp = dr.fill * 0.8 /* lines overlap a fifth of the pen: no paper between them */, raster = sp > 0 ? await rasterRows(dr.data, f.k, sp) : null;
       if (token !== renderToken) return;
       const palette = DR.palette([...dr.data.colors, ...(raster ? raster.colors : [])]), byPen = new Map();
       const add = (pen, st) => { if (pen && st.length > 1) { if (!byPen.has(pen)) byPen.set(pen, []); byPen.get(pen).push(st); } };
@@ -676,7 +676,8 @@
     // handwriting
     const v = cur();
     if (v) {
-      ctx.setLineDash([]); ctx.lineWidth = Math.max(0.8, 0.5 * s); ctx.lineCap = ctx.lineJoin = "round";
+      // a drawing is drawn with its pen's width (its fill lines overlap a little), so areas look solid, as on paper
+      ctx.setLineDash([]); ctx.lineWidth = Math.max(0.8, (state.drawing && state.drawing.fill || 0.5) * s); ctx.lineCap = ctx.lineJoin = "round";
       const from = startLine(v), paths = new Map(); // colour -> path: already written, pen 1, pen 2 (or a drawing's pens)
       const inkOf = (k, st) => (k < from - 1 ? "#C9C2B5" : state.view.pens ? state.view.pens[(st.pen || 1) - 1].hex : st.pen === G.PEN2 ? "#B23A2B" : "#1B2A6B");
       const [ox, oy] = drag && drag.kind === "word" && drag.moved ? drag.delta : [0, 0];

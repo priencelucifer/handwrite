@@ -605,9 +605,9 @@
         </div>
         <div id="drawingPart" hidden>
           <p class="hint drawing-name" id="drawingName"></p>
-          <div class="row"><label for="fillSpacing" title="Coloured areas are filled with lines this far apart: about your pen's width. 0: only the outlines.">Fill lines</label>
+          <div class="row"><label for="fillSpacing" title="Your pen's line width. Coloured areas are filled with lines that overlap a little. 0: only the outlines.">Pen width</label>
             <div class="unit" data-unit="mm"><input type="number" id="fillSpacing" min="0" max="5" step="0.1" aria-describedby="fillHint"></div></div>
-          <p class="hint" id="fillHint">Coloured areas are filled with lines this far apart, about your pen's width. 0 draws only the outlines.</p>
+          <p class="hint" id="fillHint">How wide your pen draws. Coloured areas are filled with lines that overlap a little, so they come out solid. 0 draws only the outlines.</p>
           <p class="hint">Pens, in the order they draw. The printer stops before each new pen so you can swap it:</p>
           <ol class="pens" id="pens"></ol>
           <button type="button" class="btn wide" id="removeDrawing">Remove the drawing and write the text</button>
@@ -783,6 +783,6 @@
 <script src="printers.js?v=1a809415"></script>
 <script src="gcode.js?v=3fe833e1"></script>
 <script src="drawing.js?v=59b4fd22"></script>
-<script src="app.js?v=c5a17bad"></script>
+<script src="app.js?v=0eca39f5"></script>
 </body>
 </html>
