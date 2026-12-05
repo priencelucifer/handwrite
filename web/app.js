@@ -5,6 +5,8 @@
   const E = HWEngine, G = HWGcode, $ = id => document.getElementById(id);
   const STORE = { drawing: "hw.drawing", pens: "hw.pens", settings: "hw.settings", text: "hw.text", seed: "hw.seed", edits: "hw.edits", toured: "hw.toured", tips: "hw.tips", more: "hw.more" };
   const load = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } };
+  /** A drawing's colour -> pen choices: [[colour "#rrggbb", pen colour or "paper"]], anything else dropped. */
+  const cleanMap = m => (Array.isArray(m) ? m : []).filter(e => Array.isArray(e) && /^#[0-9a-f]{6}$/i.test(e[0]) && (e[1] === "paper" || /^#[0-9a-f]{6}$/i.test(e[1]))).slice(0, 64);
   const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage off: settings last this session */ } };
 
   // ---------- state ----------
@@ -35,7 +37,7 @@
     startLine: 1,       // save the page from this line on (the pen ran out or the run stopped mid-page)
     rerolls: new Map(), // a word's original seed -> how often it was clicked to be written again
     edits: loadEdits(), // word key ("word|n", see G.words) -> {dx, dy, size, style}: changes made in the preview
-    drawing: (d => (d && typeof d.xml === "string" && typeof d.name === "string" ? { name: d.name, xml: d.xml, fill: Number.isFinite(d.fill) && d.fill >= 0 && d.fill <= 5 ? d.fill : 1, data: null } : null))(load(STORE.drawing, null)), // an SVG drawn instead of the text
+    drawing: (d => (d && typeof d.xml === "string" && typeof d.name === "string" ? { name: d.name, xml: d.xml, fill: Number.isFinite(d.fill) && d.fill >= 0 && d.fill <= 5 ? d.fill : 1, map: cleanMap(d.map), data: null } : null))(load(STORE.drawing, null)), // an SVG drawn instead of the text
     // the pens the user has (own: draw with these, each colour by the nearest), or pens taken from the drawing's colours
     pens: (p => ({ own: !!(p && p.own), list: p && Array.isArray(p.list) ? p.list.filter(h => /^#[0-9a-f]{6}$/i.test(h)).slice(0, 8) : [] }))(load(STORE.pens, null)),
   };
@@ -343,7 +345,7 @@
 
   // ---------- drawings: an SVG picture, one pen per colour (the geometry is in drawing.js) ----------
   const DR = HWDrawing, SVGNS = "http://www.w3.org/2000/svg";
-  const keepDrawing = () => keep(STORE.drawing, state.drawing && { name: state.drawing.name, xml: state.drawing.xml, fill: state.drawing.fill });
+  const keepDrawing = () => keep(STORE.drawing, state.drawing && { name: state.drawing.name, xml: state.drawing.xml, fill: state.drawing.fill, map: state.drawing.map });
   /** An SVG file -> what can be drawn of it: {box: [x, y, w, h], xml: a clean copy sized to the box (no scripts, event
    *  handlers, links out or animation), vectors: [{pts, rgb, fill}] (outlines in box units), colors: [[rgb, weight]]}.
    *  The browser lays it out off screen to read every shape's place and colour (transforms, CSS, inherited styles). */
@@ -451,16 +453,20 @@
       const f = DR.fit(dr.data.box, area), sp = dr.fill * 0.8 /* lines overlap a fifth of the pen: no paper between them */, raster = sp > 0 ? await rasterRows(dr.data, f.k, sp) : null;
       if (token !== renderToken) return;
       const own = state.pens.own && state.pens.list.length > 0;
-      const palette = own ? DR.own(state.pens.list) : DR.palette([...dr.data.colors, ...(raster ? raster.colors : [])]), byPen = new Map();
+      const colours = DR.palette([...dr.data.colors, ...(raster ? raster.colors : [])]); // the drawing's own colours
+      const palette = own ? DR.own(state.pens.list) : colours, byPen = new Map();
+      // each colour of the drawing goes to a pen: the one the user chose for it, else the nearest (0: left as paper)
+      const target = colours.map(c => (own ? choice(c, palette) : { pen: colours.indexOf(c) + 1 }));
+      const penOf = c => { const g = DR.penFor(colours, c); return g && target[g - 1].pen; };
       const add = (pen, st) => { if (pen && st.length > 1) { if (!byPen.has(pen)) byPen.set(pen, []); byPen.get(pen).push(st); } };
-      for (const v of dr.data.vectors) if (!(v.fill && raster)) add(DR.penFor(palette, v.rgb), DR.simplify(v.pts.map(f.at), 0.03));
+      for (const v of dr.data.vectors) if (!(v.fill && raster)) add(penOf(v.rgb), DR.simplify(v.pts.map(f.at), 0.03));
       if (raster) {
         const [ox, oy] = f.at(dr.data.box), seen = new Map();
         const rows = raster.rows.map(d => {
           const out = new Uint8Array(d.length / 4);
           for (let i = 0, j = 0; i < d.length; i += 4, j++) if (d[i + 3] >= 128) {
             const key = d[i] << 16 | d[i + 1] << 8 | d[i + 2];
-            if (!seen.has(key)) seen.set(key, DR.penFor(palette, [d[i], d[i + 1], d[i + 2]]));
+            if (!seen.has(key)) seen.set(key, penOf([d[i], d[i + 1], d[i + 2]]));
             out[j] = seen.get(key);
           }
           return out;
@@ -470,6 +476,7 @@
       }
       const used = [...byPen.keys()].sort((a, b) => a - b);
       listPens(palette, used);
+      listColours(own && colours, palette, target);
       if (!used.length) throw new G.WriteError("Nothing in this drawing can be drawn: it has no lines or coloured areas (white is left as paper).");
       const lines = used.map((pen, i) => DR.order(byPen.get(pen)).map(st => Object.assign(st, { pen: i + 1 })));
       for (const ln of lines) ln.baseline = G.extent(ln)[1];
@@ -487,6 +494,39 @@
   }
   /** The pens beside the drawing, in the order they draw. The user's own pens can be changed, removed and added to;
    *  one no colour of this drawing is nearest to is left out of the file. */
+  /** The pen the user chose for colour c of the drawing (a choice made for a colour within a shade of it counts), or
+   *  else the nearest (a chosen pen since removed too): {pen: number in palette, 0 for the paper}. */
+  function choice(c, palette) {
+    let best = null;
+    for (const [h, to] of state.drawing.map) { const d = DR.distance(DR.parseColor(h), c.rgb); if (d < 30 && (!best || d < best[0])) best = [d, to]; }
+    if (best && best[1] === "paper") return { pen: 0 };
+    const i = best ? palette.findIndex(p => p.hex === best[1]) : -1;
+    return { pen: i >= 0 ? i + 1 : DR.penFor(palette, c.rgb) };
+  }
+  /** With the user's own pens: each colour of the drawing, and a menu of the pen that draws it (or the paper). */
+  function listColours(colours, palette, target) {
+    const ul = $("colours");
+    $("colourMap").hidden = !colours; ul.textContent = "";
+    if (!colours) return;
+    colours.forEach((c, g) => {
+      const li = document.createElement("li"), sw = Object.assign(document.createElement("span"), { className: "sw" }), to = target[g];
+      sw.style.background = c.hex;
+      const pick = document.createElement("select"), nearest = DR.penFor(palette, c.rgb);
+      pick.setAttribute("aria-label", `Pen for the ${c.name} parts`);
+      palette.forEach((p, i) => pick.add(new Option(`${p.name} pen (${p.hex})${i + 1 === nearest ? ", nearest" : ""}`, p.hex)));
+      pick.add(new Option(`no pen: leave as paper${nearest ? "" : ", nearest"}`, "paper"));
+      pick.value = to.pen ? palette[to.pen - 1].hex : "paper";
+      const chip = Object.assign(document.createElement("span"), { className: "sw" });
+      chip.style.background = to.pen ? palette[to.pen - 1].hex : "transparent";
+      pick.onchange = () => {
+        const m = state.drawing.map.filter(([h]) => DR.distance(DR.parseColor(h), c.rgb) >= 30);
+        if (pick.value !== (nearest ? palette[nearest - 1].hex : "paper")) m.push([c.hex, pick.value]); // the nearest needs no choice kept
+        state.drawing.map = m; keepDrawing(); scheduleRender(0);
+      };
+      li.append(sw, `${c.name} → `, chip, pick);
+      ul.append(li);
+    });
+  }
   function listPens(palette, used) {
     const own = state.pens.own && state.pens.list.length > 0, ol = $("pens");
     ol.textContent = "";
@@ -540,7 +580,7 @@
     try {
       if (file.size > 5e6) throw new G.WriteError("That SVG is too big: 5 MB at most.");
       const data = readSvg(await file.text());
-      state.drawing = { name: file.name, xml: data.xml, fill: state.drawing ? state.drawing.fill : 1, data };
+      state.drawing = { name: file.name, xml: data.xml, fill: state.drawing ? state.drawing.fill : 1, map: [], data };
     } catch (e) { return fail(e instanceof G.WriteError ? e : new G.WriteError(`That SVG couldn't be read: ${e && e.message || e}`)); }
     keepDrawing();
     state.startLine = 1; $("startLine").value = 1;
