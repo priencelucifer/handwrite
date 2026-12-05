@@ -142,6 +142,14 @@ async function check({ shots } = {}) {
     }
     ws.close();
   } finally {
+    // killing the launcher alone leaves the browser's other processes running (on Windows, gigabytes after a few runs):
+    // ask the browser to close, then end the whole process tree
+    try {
+      const v = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json(), b = new WebSocket(v.webSocketDebuggerUrl);
+      await Promise.race([new Promise(r => { b.onopen = () => { b.send(JSON.stringify({ id: 1, method: "Browser.close" })); r(); }; b.onerror = r; }), sleep(2000)]);
+      await sleep(500);
+    } catch {}
+    if (process.platform === "win32") try { require("child_process").execSync(`taskkill /T /F /PID ${proc.pid}`, { stdio: "ignore" }); } catch {}
     proc.kill(); server.close();
     await sleep(500); try { fs.rmSync(prof, { recursive: true, force: true }); } catch {}
   }
