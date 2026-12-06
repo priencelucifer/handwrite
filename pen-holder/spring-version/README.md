@@ -13,6 +13,9 @@ outer face, and three M3 screws from inside the backplate hold it there. It come
 a new design, and so is the backplate here. Only the measurements that make it fit the printer were taken from her
 backplate: the outline, wall heights, clips, tabs and clearance hole. None of her files are included here.
 
+**Anycubic Kobra 2 Neo:** the same holder screws onto a mount that clips onto the Kobra's print head. See
+[kobra-2-neo/](kobra-2-neo/README.md).
+
 There are two versions because PLA is stiffer than PETG. The PLA springs are longer, so both press about the same.
 
 | | PETG | PLA |
