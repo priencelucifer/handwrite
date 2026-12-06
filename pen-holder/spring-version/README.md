@@ -1,4 +1,4 @@
-# Spring pen holder for the Bambu Lab A1 (screws onto the backplate of Elli's Plotter): PETG and PLA versions
+# Spring pen holder and backplate for the Bambu Lab A1 (for Elli's Plotter): PETG and PLA versions
 
 The pen is held firmly in a small block. The block hangs on two thin printed leaf springs, one above it and one below,
 which form a parallelogram. When the pen touches the paper it can give upward, so it presses with an even, gentle force
@@ -6,12 +6,12 @@ instead of being driven into the page. The parallelogram keeps the pen upright a
 so the pen can't swing sideways or front to back. Nothing slides, so there's no friction to make the pressure jumpy.
 
 This version **screws onto the backplate. Nothing slides.** It has no rails: its flat back sits against the backplate's
-outer face, and three M3 screws from inside the backplate hold it there. You reprint the backplate with three screw
-holes added (see [Backplate](#backplate) below).
+outer face, and three M3 screws from inside the backplate hold it there. It comes with its own backplate,
+`backplate/backplate-for-screws.stl`, which clips onto the A1's toolhead and has the three screw holes built in.
 
 **Inspired by and made for [Elli's Plotter](https://makerworld.com/en/models/1247876) on MakerWorld.** This holder is
-a new design. Only the measurements needed to fit her backplate were taken from her model. Her files are not included
-here: download the backplate from her page.
+a new design, and so is the backplate here. Only the measurements that make it fit the printer were taken from her
+backplate: the outline, wall heights, clips, tabs and clearance hole. None of her files are included here.
 
 There are two versions because PLA is stiffer than PETG. The PLA springs are longer, so both press about the same.
 
@@ -28,7 +28,7 @@ There are two versions because PLA is stiffer than PETG. The PLA springs are lon
 - 2 × **M3 × 16** socket-head screws for the pen clamp (M3 × 20 works too).
 - 3 × **M3 × 12** socket-head screws for mounting.
 - A 2.5 mm hex key.
-- Elli's backplate, reprinted with three screw holes added (see [Backplate](#backplate)).
+- The backplate printed from `backplate/backplate-for-screws.stl` (see [Backplate](#backplate)).
 
 ## Files (in each folder)
 
@@ -40,24 +40,30 @@ There are two versions because PLA is stiffer than PETG. The PLA springs are lon
 
 ## Backplate
 
-The holder screws onto the backplate from Elli's Plotter. Download it from her MakerWorld page and add three
-**3.4 mm holes** through its floor before printing. In Bambu Studio, right-click the part and choose
-Add negative part → Cylinder.
+`backplate/` has the backplate this holder screws onto:
 
-Lay the backplate inside up, with the tall side wall (the one with the comb of clips) on your left and the end the comb
-is near at the bottom. Measured from the outside edges of the backplate (53 × 74 mm), the hole centres are:
+- `backplate-for-screws.stl` and `.step` (the STEP is editable CAD).
+- `preview-inside.png`, `preview-outside.png`, and `fitted-inside.png` / `fitted-outside.png` with the PETG holder in
+  place.
 
-| Hole | From the left edge | From the bottom edge |
-|---|---|---|
-| A | 7.74 mm | 23.5 mm |
-| B | 7.74 mm | 6.5 mm |
-| C | 40.49 mm | 11.5 mm |
+It's a new design made for this holder:
 
-- Hole C is over the backplate's long groove, where the floor is only 1.1 mm thick. Add an **8 mm cylinder, 3 mm tall,
-  on the inside floor** around it (Add part → Cylinder) for the screw head to bear on. Then make the hole through that
-  boss too.
-- Nothing else changes. The grooves stay, unused.
-- An original backplate of my own design, with these holes built in, is planned.
+- **Printer side.** Everything that touches the printer matches the backplate of Elli's Plotter, so it clips onto the
+  A1's toolhead the same way:
+  - the 53 × 74 mm outline and the wall heights
+  - the comb of slots in the tall corner wall
+  - the two hooked tabs on the top wall
+  - the two clips on the floor
+  - the cross rib
+  - the 23 mm clearance hole
+  A CAD comparison with her backplate shows no difference in any of these, only rounding and edge finish.
+- **Holder side.** The outer face is plain and flat, with no dovetail grooves. It has three 3.4 mm holes for the
+  M3 × 12 mounting screws.
+  - The floor is a solid 4 mm under all three holes, so no boss is needed.
+  - Every screw head has at least 1 mm of room from the walls, clips and chamfers.
+- **Printing.** Print it outer face down, with no supports, on the 0.20 mm Standard profile.
+  - The bed edge has a 0.6 mm chamfer against elephant foot.
+  - The only overhangs are the tabs' hooks and the clips' small lips, as on the original.
 
 ## Printing
 
@@ -82,8 +88,7 @@ Why that's enough:
   bending runs along the layers, never across them.
 - **The insert holes have a 0.5 mm chamfer.** The two pen-clamp holes start on the bed, so first-layer squish doesn't
   narrow them. The three mounting holes open on the top side of the print.
-- **The backplate** prints like Elli's original, with the same orientation and settings. The holes and the one boss
-  are on the inside, facing up.
+- **The backplate** prints outer face down. The three screw holes go straight through the 4 mm floor.
 
 Two checks:
 
@@ -99,10 +104,10 @@ Two checks:
    - three in the flat back of the holder, for mounting
 2. Screw the M3 × 16 pen screws in until their tips just show in the pen window.
 3. Take the backplate off the printer and lay it down, inside up.
-4. Hold the holder's flat back against the backplate's outer face, under its three new holes. It goes at the open
-   (bottom) end of the grooves, with the pen block's insert holes facing away.
+4. Hold the holder's flat back against the backplate's outer face, over its three holes, at the bottom end (the end
+   near the comb of slots), with the pen block's insert holes facing away.
 5. From inside the backplate, drive the three M3 × 12 screws through its holes into the inserts and tighten them.
-   Three screws, two on the left and one on the right, clamp the 720 mm² flat back on solidly.
+   Three screws, two on the left and one on the right, clamp the flat back on solidly: about 940 mm² of contact.
 6. Put the backplate back on the printer.
 
 ## Setting the pressure
@@ -129,7 +134,7 @@ forward**. Run Handplot's pen offset test once (expect Y around −27.5 instead 
 ## Size and fit
 
 - No rails. The flat back (about 40 × 25 mm) sits on the backplate's outer face, in the same place
-  Elli's clip used to slide to. The pen ends up where it was.
+  Elli's slide-on clip goes on hers. The pen ends up where it was.
 - The screws locate it. Their 3.4 mm holes leave about ±0.2 mm of play until they're tightened.
 - The holder reaches 6.5 mm below the backplate's bottom edge, as the slide-on holders did.
 - Before the first print, check that the holder clears the cover, the nozzle and the printer frame at both ends of X.
@@ -182,14 +187,14 @@ fixed preload this is constant, so it doesn't show in the writing.
 
 ## Checks done in CAD
 
-- On the backplate with the three holes added, the holder doesn't overlap the backplate anywhere. Its back touches the backplate's outer
-  face over 723 mm².
-- A 3.3 mm rod through each of the three backplate holes runs into its insert hole without touching either part.
-- Inside the backplate, the screw heads are 2 mm or more from its wall and its clips.
-- Screw lengths:
-  - Left screws: the heads sit on the 4 mm floor, and an M3 × 12 uses the full insert. The relief past the insert stops
-    the screw bottoming out.
-  - Right screw: the head sits on the 3 mm boss and engages 4.9 mm of its insert.
+- On the backplate, neither holder (PETG or PLA) overlaps it anywhere. The holder's back touches the backplate's
+  outer face over about 940 mm² (PETG) or 1000 mm² (PLA).
+- A 3.3 mm rod through each of the three backplate holes runs into its insert hole without touching the backplate.
+- Inside the backplate, every screw head has at least 1 mm of room from the walls, clips and chamfers.
+- Screw length: each head sits on the 4 mm floor, so an M3 × 12 uses the full 6 mm insert. The 3 mm relief past the
+  insert stops the screw bottoming out.
+- The printer-side features (outline, walls, comb, tabs, clips, rib and clearance hole) were compared with the
+  backplate of Elli's Plotter, which is known to fit the A1. They match.
 
 - Each version is one solid. With the two springs cut away, it falls into exactly two pieces, the frame and the pen
   block, so the block hangs on the springs only.
