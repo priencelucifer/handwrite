@@ -27,7 +27,9 @@ There are two versions because PLA is stiffer than PETG. The PLA springs are lon
 - 5 × M3 heat-set inserts (your 4.8 × 6 mm ones): two for the pen clamp, three for mounting.
 - 2 × **M3 × 16** socket-head screws for the pen clamp (M3 × 20 works too).
 - 3 × **M3 × 12** socket-head screws for mounting.
-- A 2.5 mm hex key.
+- Hex keys: 2.5 mm for the screws, plus 1.5 mm and 2 mm ones (drill bits of those sizes work too). They hold the pen
+  block while you press the inserts and set the pressure (see [Assembly](#assembly) and
+  [Setting the pressure](#setting-the-pressure)).
 - The backplate printed from `backplate/backplate-for-screws.stl` (see [Backplate](#backplate)).
 
 ## Files (in each folder)
@@ -36,7 +38,9 @@ There are two versions because PLA is stiffer than PETG. The PLA springs are lon
 - `spring-pen-holder-<material>.step`: CAD, standing as it sits on the printer (pen axis = Z, front = +Y).
 - `preview-front.png`, `preview-iso.png`, `preview-back.png`.
 - [`SIMULATION.md`](SIMULATION.md): all the simulated data (pressure per mm, stress, steadiness, sensitivity), and
-  `simulation/`: the scripts (Python with numpy) and `results.csv`. Run `python para2.py` for the table below.
+  `simulation/`: the scripts (Python with numpy and scipy) and `results.csv`. Run `python para2.py` for the table below.
+- [`TESTING.md`](TESTING.md): every test run on these files before printing (the whole part in 3D, assembly and
+  handling loads, the spring ends, the slicer, Handplot), what it changed, and the checks to do once it's printed.
 
 ## Backplate
 
@@ -85,7 +89,8 @@ Why that's enough:
   ordinary elephant-foot squish can't close the gap.
 - **The springs print with default settings.** They're 0.85 mm walls standing 7.5 mm tall on the bed. That's two
   lines from a 0.4 mm nozzle, and the default profile lays them down without any thin-wall setting. All their
-  bending runs along the layers, never across them.
+  bending runs along the layers, never across them. Where they meet the frame their ends are rounded (0.5 mm), because
+  a sharp printed inside corner would raise the stress there by about 70 %.
 - **The insert holes have a 0.5 mm chamfer.** The two pen-clamp holes start on the bed, so first-layer squish doesn't
   narrow them. The three mounting holes open on the top side of the print.
 - **The backplate** prints outer face down. The three screw holes go straight through the 4 mm floor.
@@ -102,6 +107,11 @@ Two checks:
 1. Press inserts into the five holes with your soldering iron:
    - two in the front of the pen block, for the pen
    - three in the flat back of the holder, for mounting
+
+   **Support the pen block before you press its two inserts.** Lay the holder on its flat back. Slide the 1.5 mm hex
+   key into the slot between the back of the pen block and the holder's back wall, in from the top or bottom edge
+   along the pen's direction, so it lies behind the insert holes. Without it the block hangs on the springs alone, and
+   a firm push (about 1.5 kg) bends them for good. Take the key out afterwards.
 2. Screw the M3 × 16 pen screws in until their tips just show in the pen window.
 3. Take the backplate off the printer and lay it down, inside up.
 4. Hold the holder's flat back against the backplate's outer face, over its three holes, at the bottom end (the end
@@ -112,19 +122,49 @@ Two checks:
 
 ## Setting the pressure
 
-1. Start the file. At the pen pause (pause 2) the head stops at the writing height.
-2. Slide the pen down until it touches the paper, **then push it about 1 mm further** so the springs are slightly
-   loaded, and tighten both screws.
-3. Each mm you push past touching adds about 50 g of pressure:
-   - fineliners: about 0.5 to 1 mm
-   - ballpoints and gel pens: 1.5 to 2 mm
-4. Limits:
-   - **PETG**: up to 2 mm.
-   - **PLA**: keep it to 1.5 mm or less. PLA slowly takes a set and gets weaker if it stays bent hard.
-5. To check your pressure, stand the holder with the pen on a kitchen scale and press it down by hand. The force at
-   each mm of give is the pressure.
-6. At about 4 mm of give, the pen block's corner meets the top spring. That's a hard stop, so a crash can't bend the
-   springs far enough to break them.
+Handplot clamps the pen touching the paper at the writing height (pause 2), then writes at that same height. On its
+own that gives a sprung holder almost no pressure, and pushing the pen further before tightening doesn't help: it just
+slides through the block. The springs have to be bent by a set amount while you clamp. A hex key in the gap beside the
+pen block does that.
+
+**Once, in Handplot's Printer settings:**
+
+- **Pauses during printing → Pause 2: attach the pen:** 120 s, so there's time for the steps below.
+- **Pen heights → Pen-up height:** the writing height plus the key size plus 1 mm. For example, writing height 10 mm
+  and a 2 mm key: 13 mm. Once set, the springs hold the pen a little lower than where you clamped it, so the head has
+  to lift further before the tip clears the paper. With the usual 2 mm lift it would drag between strokes.
+
+**At pause 2** (the head waits at the writing height over the first letter):
+
+1. Seen from the front, there's a narrow pillar to the left of the pen block. Find the 1 mm gap between its top and
+   the bar above it (not the 3 mm gap at its bottom).
+2. Push the pen block up with a fingertip, slide the key into that gap from the front, lying flat, and let go. The
+   block now rests on the key, lifted.
+3. Slide the pen down until it touches the paper.
+4. Hold the pen block between finger and thumb and tighten both screws, just until the pen can't turn.
+5. Pull the key out. The springs now press the pen onto the paper.
+
+Pressure, with a pen of about 12 g:
+
+| Hex key or drill bit | PETG | PLA | For |
+|---|---|---|---|
+| 1.5 mm | about 45 g | about 45 g | fineliners |
+| 2 mm | about 70 g | about 70 g | fineliners, felt tips |
+| 2.5 mm | about 90 g | about 95 g | gel pens, ballpoints |
+| 3 mm | about 115 g | too much for PLA | ballpoints |
+
+- Each 0.5 mm of key adds about 25 g. A heavier pen adds its extra weight.
+- **PLA: 2.5 mm at most.** PLA slowly takes a set and gets weaker if it stays bent hard.
+- **Press harder toward the bottom** bends the springs further. Keep it to 0.5 mm or less.
+- To check the pressure with a kitchen scale, see [TESTING.md](TESTING.md#after-printing).
+
+**Stops.** After 3 mm of upward give, the bar under the pen block lands on the bottom of the pillar. After 1 mm
+downward, the bar above lands on its top. A crash or a tug can't bend the springs past either, and at 3 mm they're
+well within their strength.
+
+**Handle the block, not the pen.** The springs are strong up and down but much weaker to the side and front to back,
+and a clamped pen is a long lever. Pushing the top of a clamped pen front or back with more than about 250 g, a light
+push, can bend them. Hold the block when you fit, adjust or remove a pen, and when you tighten the screws.
 
 ## Pen offset
 
@@ -166,24 +206,25 @@ Pressure and the largest stress in the springs as the pen gives:
 | 3.0 mm | 144 g | 13.6 MPa | 155 g | 17.2 MPa |
 
 - The force is close to straight-line, so each mm adds the same pressure.
-- Both plastics yield at about 45 to 60 MPa. Even at the 4 mm stop the stress (about 18 MPa in PETG, 23 MPa in PLA)
-  stays well under that.
+- Both plastics yield at about 45 to 60 MPa. Even at the 3 mm stop the stress (about 14 MPa in PETG, 17 MPa in PLA)
+  stays well under that. Right at the rounded spring ends it's about 1.4 times higher (up to 24 MPa), still under.
 - PLA has the less safe margin for a spring that bends on every pen-down, so its preload limit is lower.
 
-How far the paper's drag pushes the pen tip:
+How far the paper's drag (0.3 N) pushes the pen tip:
 
 | | Sideways | Front/back |
 |---|---|---|
-| This parallelogram, PETG | 0.012 mm | 0.038 mm |
-| This parallelogram, PLA | 0.008 mm | 0.035 mm |
-| First spring version (loop springs, PETG) | 0.35 mm | 0.71 mm |
+| This parallelogram, PETG, whole printed part | 0.018 mm | 0.067 mm |
+| This parallelogram, PLA, whole printed part | 0.012 mm | 0.058 mm |
+| (the springs alone, either version) | about 0.01 mm | about 0.04 mm |
+| First spring version (loop springs, PETG), springs alone | 0.35 mm | 0.71 mm |
 
 The simulation is why the design changed. The first spring version used two closed loop springs, which were soft
 sideways. The drag would have shifted every stroke by a third to two thirds of a millimetre, depending on which way
 the pen was moving, and that's enough to spoil small handwriting.
 
-As the springs bend, the pen block also slides a little sideways: 0.02 mm at 1 mm of give, 0.2 mm at 3.5 mm. At a
-fixed preload this is constant, so it doesn't show in the writing.
+As the springs bend, the pen block also slides a little sideways: 0.02 mm at 1 mm of give, 0.15 mm at the 3 mm stop.
+At a fixed preload this is constant, so it doesn't show in the writing.
 
 ## Checks done in CAD
 
@@ -199,8 +240,12 @@ fixed preload this is constant, so it doesn't show in the writing.
 - Each version is one solid. With the two springs cut away, it falls into exactly two pieces, the frame and the pen
   block, so the block hangs on the springs only.
 - The block clears the frame by 1 mm everywhere.
+- Stops: the bar under the block lands on the pillar after 3.0 mm of upward give. There the block still clears the
+  top spring by 0.75 mm (PETG) or 1.0 mm (PLA), and the bar above it clears that spring by 0.2 mm.
+- Round pens from 6 to 10.5 mm, sitting in the V-groove, don't touch the frame, even 0.25 mm off centre.
 - The STLs are closed meshes with no open edges.
 - The only flat downward faces are the 20 mm bridge and the 0.7 mm ledges at the bottom of the insert holes. Every
   other downward face is 45°: the pen groove, the chamfers, and the support under the back plate on the right.
-- Not tested: the real spring force (simulated, not measured) and how long the springs last. Neither version has been
+- Not tested on a real print: the spring force (simulated, not measured) and how long the springs last.
+  [TESTING.md](TESTING.md) lists what the tests cover and the checks to do once it's printed. Neither version has been
   printed yet.
