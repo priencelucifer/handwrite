@@ -162,6 +162,7 @@
   .drawer-tiles a { position: relative; display: grid; gap: 2px; padding: 14px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-2);
     color: var(--text); text-decoration: none; transition: border-color var(--d1); }
   .drawer-tiles a:hover { border-color: var(--line-strong); }
+  .drawer-tiles a:last-child:nth-child(odd) { grid-column: 1 / -1; } /* no tile left alone in a row */
   .drawer-tiles a[aria-current] { border-color: var(--accent); background: var(--accent-soft); }
   .drawer-tiles .ic { color: var(--accent); margin-bottom: 6px; }
   .drawer-tiles .go { position: absolute; top: 14px; right: 14px; color: var(--text-3); }
@@ -246,6 +247,7 @@
     <div class="drawer-chips">
       <a href="/#how">How it works</a>
       <a href="/#edit">Edit words</a>
+      <a href="/#drawings">Drawings</a>
       <a href="/#holder">Pen holder</a>
       <a href="/#calibrate">Calibrate</a>
       <a href="/#paper">Paper</a>
@@ -257,6 +259,7 @@
     </div>
     <div class="drawer-tiles">
       <a class="drawer-tile" href="/printers" aria-current="page"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></span><span class="go"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span><b>All printers</b><small>400+ models</small></a>
+      <a class="drawer-tile" href="/downloads"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></span><span class="go"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span><b>Pen holders</b><small>Download STL, STEP</small></a>
       <a class="drawer-tile" href="https://discord.gg/knwsvtPMGE" target="_blank" rel="noopener"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span><span class="go"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></span><b>Discord</b><small>Ask and share</small></a>
     </div>
   </div>

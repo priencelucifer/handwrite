@@ -2,3 +2,6 @@
 /*
   X-Frame-Options: DENY
   Content-Security-Policy: frame-ancestors 'none'
+# pen holder files: save them, don't show them as text in the browser
+/downloads/pen-holders/*
+  Content-Disposition: attachment

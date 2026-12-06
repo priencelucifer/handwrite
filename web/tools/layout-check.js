@@ -8,7 +8,7 @@
 const { spawn } = require("child_process"), fs = require("fs"), os = require("os"), path = require("path"), http = require("http");
 const WEB = path.join(__dirname, "..");
 
-const PAGES = [["/", "guide"], ["/app", "app"], ["/printers", "printers"], ["/404.html", "404"]]
+const PAGES = [["/", "guide"], ["/app", "app"], ["/printers", "printers"], ["/downloads", "downloads"], ["/404.html", "404"]]
   .filter(([, l]) => !process.env.ONLY || process.env.ONLY.split(",").includes(l)); // ONLY=guide,app to check just those
 const SIZES = [[320, 640, "small phone"], [375, 812, "phone"], [430, 932, "large phone"], [768, 1024, "tablet"],
   [1024, 768, "tablet landscape"], [1280, 800, "laptop"], [1600, 1000, "desktop"], [1920, 1080, "wide desktop"]];
@@ -19,7 +19,7 @@ const BROWSERS = [
   "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge", "/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/microsoft-edge"];
 const findBrowser = () => process.env.BROWSER || BROWSERS.find(f => fs.existsSync(f));
 
-// the site as the host serves it: /app is app.html, /printers is printers.html
+// the site as the host serves it: /app is app.html, /printers is printers.html, /downloads is downloads.html
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png",
   ".jpg": "image/jpeg", ".webp": "image/webp", ".ico": "image/x-icon", ".json": "application/json", ".xml": "application/xml",
   ".txt": "text/plain", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json" };

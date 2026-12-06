@@ -83,3 +83,15 @@ test("moved.js: a link can't plant settings through an old address", () => {
   assert.equal(home({ "hw.other": "x" }).has("hw.other"), false);
   assert.equal(runMoved({ host: "handplot.org", hash: "#moved=" + encodeURIComponent('{"hw.toured":"true"}'), referrer: "https://evil.example/" }).store.size, 0);
 });
+
+test("downloads.html: every file it offers is there, and is the current pen holder file (re-run tools/downloads-page.js after changing one)", () => {
+  const html = read("downloads.html"), crypto = require("crypto");
+  const links = [...html.matchAll(/(?:href|src)="\/(downloads\/[^"]+)"/g)].map(m => m[1]);
+  assert.ok(links.length >= 19);
+  for (const l of links) assert.ok(fs.existsSync(path.join(WEB, l)), l);
+  const hash = f => crypto.createHash("sha256").update(fs.readFileSync(f)).digest("hex");
+  const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
+  const sources = new Set(walk(path.join(WEB, "..", "pen-holder", "spring-version")).map(hash));
+  for (const d of ["pen-holders", "pictures"]) for (const f of fs.readdirSync(path.join(WEB, "downloads", d)))
+    assert.ok(sources.has(hash(path.join(WEB, "downloads", d, f))), `downloads/${d}/${f} differs from its file in pen-holder/spring-version`);
+});
