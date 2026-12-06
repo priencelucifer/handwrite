@@ -57,8 +57,9 @@ function combo(printer, fil, ins) {
       picture: a1 ? "a1-screw-on.png" : "kobra-screw-on.png",
       files: [`spring-pen-holder-${F}.stl`, `spring-pen-holder-${F}.step`, ...(a1 ? ["a1-backplate-for-screws.stl", "a1-backplate-for-screws.step"] : ["kobra-2-neo-mount.stl", "kobra-2-neo-mount.step"])],
       need: SCREWS,
-      steps: `<li>Print the holder front face down and the ${a1 ? "backplate outer face down" : "mount front face down"}, with no supports, on a normal 0.20 mm profile.
+      steps: `<li>Print the holder front face down and the ${a1 ? "backplate outer face down" : "mount front face down"}, on a normal 0.20 mm profile.
             Print the holder in ${F}: its springs are sized for it.</li>
+          <li><b>No supports, no brim.</b> Nothing needs them, and on the holder they'd fill the 1 mm gaps round the pen block and weld it.</li>
           <li>Press the five inserts with a soldering iron. Put a 1.5 mm hex key behind the pen block while you press its two, so the springs don't take the push.</li>
           <li>${a1 ? "Screw the holder onto the backplate from inside, then clip the backplate onto the print head like Elli's." : "Screw the holder onto the mount from behind, then slide the mount onto the print head from the front until it stops."}</li>
           ${PRESSURE(fil)}
@@ -73,7 +74,8 @@ function combo(printer, fil, ins) {
     need: ["Nothing to buy: the knob that clamps the pen is printed too", "A hex key or drill bit, 1.5 to 3 mm, to set the pressure"],
     steps: `<li>Easiest: open the ready-to-print 3MF in Bambu Studio and print it on the A1, holder and knob together. Or slice the STLs: holder front face down,
             no supports, knob with 5 walls.</li>
-          <li><b>Brim off on the holder.</b> On the first layer the pen block is 1 mm from the frame, and a brim welds it solid. (The 3MF already has it off.)</li>
+          <li><b>No supports, and brim off on the holder.</b> On the first layer the pen block is 1 mm from the frame, and a brim or supports would weld it solid. (The 3MF already has them off.)</li>
+          <li>Snap or cut off the four thin round tabs at the bottom corners: they only hold the tall part to the bed while it prints.</li>
           <li>Slide it onto the print head from the front until it stops. Screw the knob into the front of the pen block, holding the block, not the pen.</li>
           ${PRESSURE(fil)}
           ${SETUP}`,

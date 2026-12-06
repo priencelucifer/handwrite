@@ -35,7 +35,8 @@ edge that slopes inward at 20°. No screws go into the printer.
 - Print it as the STL lies, front face down, with **no supports**, on the normal 0.20 mm profile. PETG or PLA both
   work.
 - About 15 g. Bambu Studio's A1 profiles slice it with no warnings: 50 min in PETG, 39 min in PLA.
-- The arms and ledges stand straight up from the plate, and the screw counterbores open upward.
+- The arms and ledges stand straight up from the plate, and the screw counterbores open upward. Under each ledge the
+  plate is filled in, so the ledges rise from solid plastic instead of hanging out 4.6 mm over air.
 
 ## Fitting
 
@@ -83,7 +84,7 @@ Print the one that matches your filament, because the springs are sized for it. 
 **Printing**
 
 The easy way: open the ready-to-print 3MF for your filament in Bambu Studio, pick your filament, and print it on the
-A1. Holder and knob print together: 2 h 6 min and about 44 g in PETG, 1 h 44 min and about 45 g in PLA. Nothing to
+A1. Holder and knob print together: 2 h 7 min and about 44 g in PETG, 1 h 46 min and about 45 g in PLA. Nothing to
 set: no supports, brim off on the holder, 5 walls on the knob.
 
 **No brim on the holder, ever.** On the first layer the pen block is only 1 mm from the frame, and a brim fills that
@@ -94,8 +95,13 @@ adhesion") to none.
 From the STLs:
 
 - The holder: as the STL lies, front face down, **no supports**, normal 0.20 mm profile. The sides under the plate are
-  45° wings, so nothing overhangs. About 37 g and 1 h 50 min in PETG, 39 g and 1 h 30 min in PLA (Bambu Studio's A1
+  45° wings, so nothing overhangs. About 38 g and 1 h 50 min in PETG, 39 g and 1 h 31 min in PLA (Bambu Studio's A1
   profiles, no warnings).
+- **No supports.** They would fill the 1 mm gaps round the pen block and weld it. Nothing needs them: the only flat
+  overhang is the wall behind the pen block, a bridge held at both ends, with 3 mm of air under it so that if it sags
+  a little it still can't touch the block.
+- **Four round tabs** ("mouse ears", 0.4 mm thick) on the outside of the two side walls hold the tall part to the bed,
+  since it can't have a brim. Snap or cut them off after printing; they're 2.5 mm or more from the pen block.
 - The moving pen block is 1 mm clear of everything round it, so it can't fuse. A wall on its right closes in the side of
   the pen block's moving frame, 1 mm away.
 - In the slicer preview, check that each spring shows two full lines.
