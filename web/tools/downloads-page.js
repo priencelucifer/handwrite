@@ -3,7 +3,7 @@
 const fs = require("fs"), path = require("path");
 const { page, esc, SITE, WEB } = require("./page-shell.js");
 const SRC = path.join(WEB, "..", "pen-holder", "spring-version");
-const OUT = path.join(WEB, "downloads", "pen-holders"), PICS = path.join(WEB, "downloads", "pictures");
+const OUT = path.join(WEB, "downloads", "pen-holders"), PICS = path.join(WEB, "downloads", "pictures"), MODELS = path.join(WEB, "downloads", "models");
 const REPO = "https://github.com/priencelucifer/handwrite/blob/main/pen-holder/spring-version/";
 
 // served name: [file in pen-holder/spring-version, what it is]
@@ -41,6 +41,7 @@ function combo(printer, fil) {
   return {
     title: `${a1 ? "Bambu Lab A1" : "Anycubic Kobra 2 Neo"}, two part, ${F}`,
     picture: a1 ? "a1-two-part.png" : "kobra-two-part.png",
+    model: [`a1-two-part-holder-${F}.stl`, a1 ? `a1-two-part-backplate-${F}.stl` : `kobra-2-neo-two-part-mount-${F}.stl`],
     files: a1 ? [`a1-two-part-${F}-ready-to-print.3mf`, `a1-two-part-holder-${F}.stl`, `a1-two-part-holder-${F}.step`, `a1-two-part-backplate-${F}.stl`,
       `a1-two-part-backplate-${F}.step`, "knob-long.stl", "knob-long.step"]
       : [`kobra-2-neo-two-part-${F}-ready-to-print.3mf`, `a1-two-part-holder-${F}.stl`, `a1-two-part-holder-${F}.step`, `kobra-2-neo-two-part-mount-${F}.stl`,
@@ -66,7 +67,7 @@ const pngSize = f => { const b = fs.readFileSync(f); return [b.readUInt32BE(16),
 
 // copy the files, then refuse to write a page that offers a file it doesn't have
 fs.rmSync(path.join(WEB, "downloads"), { recursive: true, force: true });
-fs.mkdirSync(OUT, { recursive: true }); fs.mkdirSync(PICS, { recursive: true });
+fs.mkdirSync(OUT, { recursive: true }); fs.mkdirSync(PICS, { recursive: true }); fs.mkdirSync(MODELS, { recursive: true });
 for (const [name, [src]] of Object.entries(FILES)) fs.copyFileSync(path.join(SRC, src), path.join(OUT, name));
 for (const [name, [src]] of Object.entries(PICTURES)) fs.copyFileSync(path.join(SRC, src), path.join(PICS, name));
 
@@ -75,9 +76,28 @@ for (const [p, pn] of PRINTERS) for (const [f] of FILAMENTS) combos.push([`${p}-
 const used = new Set(combos.flatMap(([, c]) => c.files || []));
 for (const n of Object.keys(FILES)) if (!used.has(n)) throw new Error(`${n} is copied but no choice offers it`);
 
+// the 3D view's model: holder and backplate (or mount) in one binary STL, as they sit on the printer, the part number in each
+// triangle's attribute bytes. Both print front face down, so each only shifts (mm, backplate frame: x sideways, y up, z back)
+function assemble(parts, out) {
+  const tris = parts.map(([n]) => { const b = fs.readFileSync(path.join(OUT, n)), k = b.readUInt32LE(80);
+    if (b.length !== 84 + 50 * k) throw new Error(`${n} is not a binary STL`); return [b, k]; });
+  const o = Buffer.alloc(84 + 50 * tris.reduce((a, [, k]) => a + k, 0)); let at = 84, total = 0;
+  tris.forEach(([b, k], part) => { const d = parts[part][1];
+    for (let t = 0; t < k; t++, at += 50, total++) { const i = 84 + 50 * t;
+      for (let j = 0; j < 3; j++) o.writeFloatLE(b.readFloatLE(i + 4 * j), at + 4 * j);
+      for (let v = 0; v < 9; v++) o.writeFloatLE(b.readFloatLE(i + 12 + 4 * v) + d[v % 3], at + 12 + 4 * v);
+      o.writeUInt16LE(part, at + 48); } });
+  o.writeUInt32LE(total, 80); fs.writeFileSync(path.join(MODELS, out), o);
+}
+for (const [id, c] of combos) assemble([[c.model[0], [0.24, -23.5, -33.5]], [c.model[1], [0, 0, -2]]], `${id}.stl`);
+
 const sections = combos.map(([id, c, [p, f]]) => {
   const pic = c.picture && (() => { const [w, h] = pngSize(path.join(PICS, c.picture));
-    return `      <img src="/downloads/pictures/${c.picture}" width="${w}" height="${h}" alt="${esc(PICTURES[c.picture][1])}" loading="lazy">`; })();
+    return `      <figure class="view" data-src="/downloads/models/${id}.stl">
+        <img src="/downloads/pictures/${c.picture}" width="${w}" height="${h}" alt="${esc(PICTURES[c.picture][1])}" loading="lazy">
+        <canvas hidden tabindex="0" role="img" aria-label="${esc(PICTURES[c.picture][1])}, in 3D: drag or use the arrow keys to turn it, scroll, pinch or + and − to zoom"></canvas>
+        <figcaption hidden>Drag to turn it · scroll or pinch to zoom · double-click to reset</figcaption>
+      </figure>`; })();
   const files = c.files && c.files.map(n => { const ext = path.extname(n), [k, use] = KIND[ext], size = fs.statSync(path.join(OUT, n)).size;
     return `          <li><a href="/downloads/pen-holders/${n}" download><span class="k">${k}</span><b>${esc(FILES[n][1])}</b><small>${esc(use)} · ${kb(size)}</small></a></li>`; }).join("\n");
   return `    <section class="combo" id="${id}" data-printer="${p}" data-filament="${f}" aria-labelledby="${id}-h">
@@ -130,6 +150,12 @@ const html = page({ slug: "downloads", title, desc, ld, heading: "downloads",
   .js .combo { border-top: 0; margin-top: 0; }
   .combo h2 { margin: 0 0 16px; font: 400 30px/1.2 var(--font-display); }
   .combo h3 { margin: 22px 0 10px; font: 600 15px/1.35 var(--font-sans); }
+  .view { margin: 0; }
+  .view canvas { display: block; width: 100%; max-width: 640px; aspect-ratio: 4 / 3; border-radius: var(--r-md); background: #2e3440; cursor: grab; touch-action: none; }
+  .view canvas:active { cursor: grabbing; }
+  .view canvas:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .view canvas[hidden], .view figcaption[hidden] { display: none; }
+  .view figcaption { margin: 8px 0 0; font-size: 13px; color: var(--text-3); }
   .combo img { display: block; width: auto; max-width: 100%; height: auto; max-height: 360px; border-radius: var(--r-md); background: #2e3440; }
   .combo p { max-width: 68ch; }
   .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 8px 40px; }
@@ -160,13 +186,74 @@ ${select("filament", "Filament", FILAMENTS)}
 ${sections}
     <div class="cta"><a class="btn primary lg" href="/app">Open the app</a> <a class="btn lg" href="/#holder">About pen holders</a></div>
   </div>`,
-  script: `// choose a pen holder: shows the one matching the two menus, and keeps the choice in the address (#kobra-2-neo-pla)
+  script: `// 3D view: the assembled STL drawn with WebGL, turned by dragging. The picture stays if WebGL or the model fails
+const view = fig => {
+  if (!fig || fig.dataset.on) return; fig.dataset.on = 1;
+  const cv = fig.querySelector("canvas"), gl = cv.getContext("webgl", { antialias: true });
+  if (!gl) return;
+  fetch(fig.dataset.src).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).then(buf => {
+    const dv = new DataView(buf), n = dv.getUint32(80, true), pos = new Float32Array(n * 9), nor = new Float32Array(n * 9), prt = new Float32Array(n * 3);
+    const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+    for (let t = 0; t < n; t++) {
+      const i = 84 + 50 * t, v = [];
+      for (let k = 0; k < 9; k++) { const x = dv.getFloat32(i + 12 + 4 * k, true); v.push(x); pos[t * 9 + k] = x; lo[k % 3] = Math.min(lo[k % 3], x); hi[k % 3] = Math.max(hi[k % 3], x); }
+      const a = [v[3] - v[0], v[4] - v[1], v[5] - v[2]], b = [v[6] - v[0], v[7] - v[1], v[8] - v[2]];
+      const c = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], l = Math.hypot(...c) || 1;
+      for (let k = 0; k < 9; k++) nor[t * 9 + k] = c[k % 3] / l;
+      prt.fill(dv.getUint16(i + 48, true), t * 3, t * 3 + 3);
+    }
+    const mid = lo.map((x, k) => (x + hi[k]) / 2), rad = Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2;
+    const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
+    const pg = gl.createProgram();
+    gl.attachShader(pg, sh(gl.VERTEX_SHADER, "attribute vec3 p, n; attribute float k; uniform mat3 r; uniform vec3 c; uniform vec2 s; uniform float d; varying vec3 vn; varying float vk;" +
+      "void main() { vec3 q = r * (p - c); vn = r * n; vk = k; gl_Position = vec4(q.x * s.x, q.y * s.y, -q.z * d, 1.0); }"));
+    gl.attachShader(pg, sh(gl.FRAGMENT_SHADER, "precision mediump float; varying vec3 vn; varying float vk;" +
+      "void main() { vec3 n = normalize(vn); float l = 0.3 + 0.55 * abs(dot(n, normalize(vec3(-0.35, 0.45, 1.0)))) + 0.15 * max(n.y, 0.0);" +
+      "gl_FragColor = vec4(mix(vec3(0.70, 0.72, 0.75), vec3(0.42, 0.47, 0.55), vk) * l, 1.0); }"));
+    gl.linkProgram(pg);
+    if (!gl.getProgramParameter(pg, gl.LINK_STATUS)) return;
+    gl.useProgram(pg);
+    for (const [name, data, size] of [["p", pos, 3], ["n", nor, 3], ["k", prt, 1]]) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+      const a = gl.getAttribLocation(pg, name); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, size, gl.FLOAT, false, 0, 0);
+    }
+    gl.uniform3fv(gl.getUniformLocation(pg, "c"), mid); gl.uniform1f(gl.getUniformLocation(pg, "d"), 1 / (rad * 1.8));
+    gl.enable(gl.DEPTH_TEST); gl.clearColor(0.18, 0.2, 0.25, 1);
+    const home = [2.6, 0.35, 1.25]; let [yaw, pitch, zoom] = home, queued = false;
+    const draw = () => { queued = false;
+      const w = cv.width = Math.round(cv.clientWidth * devicePixelRatio), h = cv.height = Math.round(cv.clientHeight * devicePixelRatio);
+      gl.viewport(0, 0, w, h); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), f = zoom / (rad * 1.1);
+      gl.uniformMatrix3fv(gl.getUniformLocation(pg, "r"), false, [cy, sp * sy, -cp * sy, 0, cp, sp, sy, -sp * cy, cp * cy]);
+      gl.uniform2f(gl.getUniformLocation(pg, "s"), f * Math.min(1, h / w), f * Math.min(1, w / h));
+      gl.drawArrays(gl.TRIANGLES, 0, n * 3);
+    };
+    const redraw = () => { if (!queued) { queued = true; requestAnimationFrame(draw); } };
+    const turn = (dx, dy) => { yaw += dx; pitch = Math.max(-1.5, Math.min(1.5, pitch + dy)); redraw(); };
+    const zoomBy = k => { zoom = Math.max(0.6, Math.min(5, zoom * k)); redraw(); };
+    const ptrs = new Map(); let span = 0;
+    const gap = () => { const [a, b] = [...ptrs.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+    cv.addEventListener("pointerdown", e => { cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (ptrs.size === 2) span = gap(); });
+    cv.addEventListener("pointermove", e => { const p = ptrs.get(e.pointerId); if (!p) return;
+      if (ptrs.size === 1) turn((e.clientX - p.x) * 0.01, (e.clientY - p.y) * 0.01);
+      p.x = e.clientX; p.y = e.clientY;
+      if (ptrs.size === 2) { const g = gap(); if (span) zoomBy(g / span); span = g; } });
+    for (const ev of ["pointerup", "pointercancel"]) cv.addEventListener(ev, e => { ptrs.delete(e.pointerId); span = 0; });
+    cv.addEventListener("wheel", e => { e.preventDefault(); zoomBy(Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
+    cv.addEventListener("dblclick", () => { [yaw, pitch, zoom] = home; redraw(); });
+    cv.addEventListener("keydown", e => { const k = { ArrowLeft: [-0.15, 0], ArrowRight: [0.15, 0], ArrowUp: [0, -0.15], ArrowDown: [0, 0.15] }[e.key];
+      if (k) turn(...k); else if (e.key === "+" || e.key === "=") zoomBy(1.15); else if (e.key === "-") zoomBy(1 / 1.15); else return; e.preventDefault(); });
+    new ResizeObserver(redraw).observe(cv);
+    fig.querySelector("img").hidden = true; cv.hidden = false; fig.querySelector("figcaption").hidden = false; redraw();
+  }).catch(() => {});
+};
+// choose a pen holder: shows the one matching the two menus, and keeps the choice in the address (#kobra-2-neo-pla)
 (() => {
   const menus = ["printer", "filament"].map(id => document.getElementById(id));
   const combos = [...document.querySelectorAll(".combo")];
   const show = () => {
     const id = menus.map(m => m.value).join("-");
-    for (const c of combos) c.hidden = c.id !== id;
+    for (const c of combos) { c.hidden = c.id !== id; if (!c.hidden) view(c.querySelector(".view")); }
     history.replaceState(null, "", "#" + id);
   };
   const want = location.hash.slice(1).replace(/-(no-)?inserts$/, ""); // old links named the inserts choice

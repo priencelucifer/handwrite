@@ -189,6 +189,12 @@
   .js .combo { border-top: 0; margin-top: 0; }
   .combo h2 { margin: 0 0 16px; font: 400 30px/1.2 var(--font-display); }
   .combo h3 { margin: 22px 0 10px; font: 600 15px/1.35 var(--font-sans); }
+  .view { margin: 0; }
+  .view canvas { display: block; width: 100%; max-width: 640px; aspect-ratio: 4 / 3; border-radius: var(--r-md); background: #2e3440; cursor: grab; touch-action: none; }
+  .view canvas:active { cursor: grabbing; }
+  .view canvas:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .view canvas[hidden], .view figcaption[hidden] { display: none; }
+  .view figcaption { margin: 8px 0 0; font-size: 13px; color: var(--text-3); }
   .combo img { display: block; width: auto; max-width: 100%; height: auto; max-height: 360px; border-radius: var(--r-md); background: #2e3440; }
   .combo p { max-width: 68ch; }
   .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 8px 40px; }
@@ -298,7 +304,11 @@
   <div class="wrap" id="choices" aria-live="polite">
     <section class="combo" id="a1-petg" data-printer="a1" data-filament="petg" aria-labelledby="a1-petg-h">
       <h2 id="a1-petg-h">Bambu Lab A1, two part, PETG</h2>
-      <img src="/downloads/pictures/a1-two-part.png" width="1400" height="1100" alt="The two-part holder slid up onto its backplate, seen from the front" loading="lazy">
+      <figure class="view" data-src="/downloads/models/a1-petg.stl">
+        <img src="/downloads/pictures/a1-two-part.png" width="1400" height="1100" alt="The two-part holder slid up onto its backplate, seen from the front" loading="lazy">
+        <canvas hidden tabindex="0" role="img" aria-label="The two-part holder slid up onto its backplate, seen from the front, in 3D: drag or use the arrow keys to turn it, scroll, pinch or + and − to zoom"></canvas>
+        <figcaption hidden>Drag to turn it · scroll or pinch to zoom · double-click to reset</figcaption>
+      </figure>
       <div class="cols">
         <div>
           <h3>Files</h3>
@@ -337,7 +347,11 @@
     </section>
     <section class="combo" id="a1-pla" data-printer="a1" data-filament="pla" aria-labelledby="a1-pla-h">
       <h2 id="a1-pla-h">Bambu Lab A1, two part, PLA</h2>
-      <img src="/downloads/pictures/a1-two-part.png" width="1400" height="1100" alt="The two-part holder slid up onto its backplate, seen from the front" loading="lazy">
+      <figure class="view" data-src="/downloads/models/a1-pla.stl">
+        <img src="/downloads/pictures/a1-two-part.png" width="1400" height="1100" alt="The two-part holder slid up onto its backplate, seen from the front" loading="lazy">
+        <canvas hidden tabindex="0" role="img" aria-label="The two-part holder slid up onto its backplate, seen from the front, in 3D: drag or use the arrow keys to turn it, scroll, pinch or + and − to zoom"></canvas>
+        <figcaption hidden>Drag to turn it · scroll or pinch to zoom · double-click to reset</figcaption>
+      </figure>
       <div class="cols">
         <div>
           <h3>Files</h3>
@@ -376,7 +390,11 @@
     </section>
     <section class="combo" id="kobra-2-neo-petg" data-printer="kobra-2-neo" data-filament="petg" aria-labelledby="kobra-2-neo-petg-h">
       <h2 id="kobra-2-neo-petg-h">Anycubic Kobra 2 Neo, two part, PETG</h2>
-      <img src="/downloads/pictures/kobra-two-part.png" width="1400" height="1100" alt="The two-part holder slid up onto its mount on the Kobra 2 Neo's print head" loading="lazy">
+      <figure class="view" data-src="/downloads/models/kobra-2-neo-petg.stl">
+        <img src="/downloads/pictures/kobra-two-part.png" width="1400" height="1100" alt="The two-part holder slid up onto its mount on the Kobra 2 Neo's print head" loading="lazy">
+        <canvas hidden tabindex="0" role="img" aria-label="The two-part holder slid up onto its mount on the Kobra 2 Neo's print head, in 3D: drag or use the arrow keys to turn it, scroll, pinch or + and − to zoom"></canvas>
+        <figcaption hidden>Drag to turn it · scroll or pinch to zoom · double-click to reset</figcaption>
+      </figure>
       <div class="cols">
         <div>
           <h3>Files</h3>
@@ -416,7 +434,11 @@
     </section>
     <section class="combo" id="kobra-2-neo-pla" data-printer="kobra-2-neo" data-filament="pla" aria-labelledby="kobra-2-neo-pla-h">
       <h2 id="kobra-2-neo-pla-h">Anycubic Kobra 2 Neo, two part, PLA</h2>
-      <img src="/downloads/pictures/kobra-two-part.png" width="1400" height="1100" alt="The two-part holder slid up onto its mount on the Kobra 2 Neo's print head" loading="lazy">
+      <figure class="view" data-src="/downloads/models/kobra-2-neo-pla.stl">
+        <img src="/downloads/pictures/kobra-two-part.png" width="1400" height="1100" alt="The two-part holder slid up onto its mount on the Kobra 2 Neo's print head" loading="lazy">
+        <canvas hidden tabindex="0" role="img" aria-label="The two-part holder slid up onto its mount on the Kobra 2 Neo's print head, in 3D: drag or use the arrow keys to turn it, scroll, pinch or + and − to zoom"></canvas>
+        <figcaption hidden>Drag to turn it · scroll or pinch to zoom · double-click to reset</figcaption>
+      </figure>
       <div class="cols">
         <div>
           <h3>Files</h3>
@@ -519,13 +541,74 @@
   nav.addEventListener("touchend", end); nav.addEventListener("touchcancel", end);
   set(false);
 })();
+// 3D view: the assembled STL drawn with WebGL, turned by dragging. The picture stays if WebGL or the model fails
+const view = fig => {
+  if (!fig || fig.dataset.on) return; fig.dataset.on = 1;
+  const cv = fig.querySelector("canvas"), gl = cv.getContext("webgl", { antialias: true });
+  if (!gl) return;
+  fetch(fig.dataset.src).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).then(buf => {
+    const dv = new DataView(buf), n = dv.getUint32(80, true), pos = new Float32Array(n * 9), nor = new Float32Array(n * 9), prt = new Float32Array(n * 3);
+    const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+    for (let t = 0; t < n; t++) {
+      const i = 84 + 50 * t, v = [];
+      for (let k = 0; k < 9; k++) { const x = dv.getFloat32(i + 12 + 4 * k, true); v.push(x); pos[t * 9 + k] = x; lo[k % 3] = Math.min(lo[k % 3], x); hi[k % 3] = Math.max(hi[k % 3], x); }
+      const a = [v[3] - v[0], v[4] - v[1], v[5] - v[2]], b = [v[6] - v[0], v[7] - v[1], v[8] - v[2]];
+      const c = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], l = Math.hypot(...c) || 1;
+      for (let k = 0; k < 9; k++) nor[t * 9 + k] = c[k % 3] / l;
+      prt.fill(dv.getUint16(i + 48, true), t * 3, t * 3 + 3);
+    }
+    const mid = lo.map((x, k) => (x + hi[k]) / 2), rad = Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2;
+    const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
+    const pg = gl.createProgram();
+    gl.attachShader(pg, sh(gl.VERTEX_SHADER, "attribute vec3 p, n; attribute float k; uniform mat3 r; uniform vec3 c; uniform vec2 s; uniform float d; varying vec3 vn; varying float vk;" +
+      "void main() { vec3 q = r * (p - c); vn = r * n; vk = k; gl_Position = vec4(q.x * s.x, q.y * s.y, -q.z * d, 1.0); }"));
+    gl.attachShader(pg, sh(gl.FRAGMENT_SHADER, "precision mediump float; varying vec3 vn; varying float vk;" +
+      "void main() { vec3 n = normalize(vn); float l = 0.3 + 0.55 * abs(dot(n, normalize(vec3(-0.35, 0.45, 1.0)))) + 0.15 * max(n.y, 0.0);" +
+      "gl_FragColor = vec4(mix(vec3(0.70, 0.72, 0.75), vec3(0.42, 0.47, 0.55), vk) * l, 1.0); }"));
+    gl.linkProgram(pg);
+    if (!gl.getProgramParameter(pg, gl.LINK_STATUS)) return;
+    gl.useProgram(pg);
+    for (const [name, data, size] of [["p", pos, 3], ["n", nor, 3], ["k", prt, 1]]) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+      const a = gl.getAttribLocation(pg, name); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, size, gl.FLOAT, false, 0, 0);
+    }
+    gl.uniform3fv(gl.getUniformLocation(pg, "c"), mid); gl.uniform1f(gl.getUniformLocation(pg, "d"), 1 / (rad * 1.8));
+    gl.enable(gl.DEPTH_TEST); gl.clearColor(0.18, 0.2, 0.25, 1);
+    const home = [2.6, 0.35, 1.25]; let [yaw, pitch, zoom] = home, queued = false;
+    const draw = () => { queued = false;
+      const w = cv.width = Math.round(cv.clientWidth * devicePixelRatio), h = cv.height = Math.round(cv.clientHeight * devicePixelRatio);
+      gl.viewport(0, 0, w, h); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), f = zoom / (rad * 1.1);
+      gl.uniformMatrix3fv(gl.getUniformLocation(pg, "r"), false, [cy, sp * sy, -cp * sy, 0, cp, sp, sy, -sp * cy, cp * cy]);
+      gl.uniform2f(gl.getUniformLocation(pg, "s"), f * Math.min(1, h / w), f * Math.min(1, w / h));
+      gl.drawArrays(gl.TRIANGLES, 0, n * 3);
+    };
+    const redraw = () => { if (!queued) { queued = true; requestAnimationFrame(draw); } };
+    const turn = (dx, dy) => { yaw += dx; pitch = Math.max(-1.5, Math.min(1.5, pitch + dy)); redraw(); };
+    const zoomBy = k => { zoom = Math.max(0.6, Math.min(5, zoom * k)); redraw(); };
+    const ptrs = new Map(); let span = 0;
+    const gap = () => { const [a, b] = [...ptrs.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+    cv.addEventListener("pointerdown", e => { cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (ptrs.size === 2) span = gap(); });
+    cv.addEventListener("pointermove", e => { const p = ptrs.get(e.pointerId); if (!p) return;
+      if (ptrs.size === 1) turn((e.clientX - p.x) * 0.01, (e.clientY - p.y) * 0.01);
+      p.x = e.clientX; p.y = e.clientY;
+      if (ptrs.size === 2) { const g = gap(); if (span) zoomBy(g / span); span = g; } });
+    for (const ev of ["pointerup", "pointercancel"]) cv.addEventListener(ev, e => { ptrs.delete(e.pointerId); span = 0; });
+    cv.addEventListener("wheel", e => { e.preventDefault(); zoomBy(Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
+    cv.addEventListener("dblclick", () => { [yaw, pitch, zoom] = home; redraw(); });
+    cv.addEventListener("keydown", e => { const k = { ArrowLeft: [-0.15, 0], ArrowRight: [0.15, 0], ArrowUp: [0, -0.15], ArrowDown: [0, 0.15] }[e.key];
+      if (k) turn(...k); else if (e.key === "+" || e.key === "=") zoomBy(1.15); else if (e.key === "-") zoomBy(1 / 1.15); else return; e.preventDefault(); });
+    new ResizeObserver(redraw).observe(cv);
+    fig.querySelector("img").hidden = true; cv.hidden = false; fig.querySelector("figcaption").hidden = false; redraw();
+  }).catch(() => {});
+};
 // choose a pen holder: shows the one matching the two menus, and keeps the choice in the address (#kobra-2-neo-pla)
 (() => {
   const menus = ["printer", "filament"].map(id => document.getElementById(id));
   const combos = [...document.querySelectorAll(".combo")];
   const show = () => {
     const id = menus.map(m => m.value).join("-");
-    for (const c of combos) c.hidden = c.id !== id;
+    for (const c of combos) { c.hidden = c.id !== id; if (!c.hidden) view(c.querySelector(".view")); }
     history.replaceState(null, "", "#" + id);
   };
   const want = location.hash.slice(1).replace(/-(no-)?inserts$/, ""); // old links named the inserts choice
