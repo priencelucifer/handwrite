@@ -22,6 +22,18 @@ const FILES = {
   "kobra-2-neo-one-piece-PLA.stl": ["kobra-2-neo/kobra-one-piece-PLA.stl", "Holder and mount in one, PLA"],
   "kobra-2-neo-one-piece-PLA.step": ["kobra-2-neo/kobra-one-piece-PLA.step", "Holder and mount in one, PLA"],
   "kobra-2-neo-one-piece-PLA-ready-to-print.3mf": ["kobra-2-neo/kobra-one-piece-PLA-ready-to-print.3mf", "Ready to print on the Bambu Lab A1, PLA"],
+  "a1-two-part-PETG-ready-to-print.3mf": ["a1-two-part/a1-two-part-PETG-ready-to-print.3mf", "Ready to print on the Bambu Lab A1, PETG"],
+  "a1-two-part-holder-PETG.stl": ["a1-two-part/a1-two-part-holder-PETG.stl", "Pen holder that slides on, PETG"],
+  "a1-two-part-holder-PETG.step": ["a1-two-part/a1-two-part-holder-PETG.step", "Pen holder that slides on, PETG"],
+  "a1-two-part-backplate-PETG.stl": ["a1-two-part/a1-two-part-backplate-PETG.stl", "Backplate it slides onto, PETG"],
+  "a1-two-part-backplate-PETG.step": ["a1-two-part/a1-two-part-backplate-PETG.step", "Backplate it slides onto, PETG"],
+  "a1-two-part-PLA-ready-to-print.3mf": ["a1-two-part/a1-two-part-PLA-ready-to-print.3mf", "Ready to print on the Bambu Lab A1, PLA"],
+  "a1-two-part-holder-PLA.stl": ["a1-two-part/a1-two-part-holder-PLA.stl", "Pen holder that slides on, PLA"],
+  "a1-two-part-holder-PLA.step": ["a1-two-part/a1-two-part-holder-PLA.step", "Pen holder that slides on, PLA"],
+  "a1-two-part-backplate-PLA.stl": ["a1-two-part/a1-two-part-backplate-PLA.stl", "Backplate it slides onto, PLA"],
+  "a1-two-part-backplate-PLA.step": ["a1-two-part/a1-two-part-backplate-PLA.step", "Backplate it slides onto, PLA"],
+  "knob-long.stl": ["a1-two-part/knob-long.stl", "Knob that clamps the pen"],
+  "knob-long.step": ["a1-two-part/knob-long.step", "Knob that clamps the pen"],
   "thumbscrew-knob.stl": ["kobra-2-neo/thumbscrew.stl", "Knob that clamps the pen"],
   "thumbscrew-knob.step": ["kobra-2-neo/thumbscrew.step", "Knob that clamps the pen"],
 };
@@ -29,6 +41,7 @@ const PICTURES = { // served name: [file, alt text]
   "a1-screw-on.png": ["backplate/fitted-outside.png", "The pen holder screwed onto its backplate, seen from the front"],
   "kobra-screw-on.png": ["kobra-2-neo/kobra-fitted.png", "The pen holder on its mount, on the Kobra 2 Neo's print head, from three sides"],
   "kobra-one-piece.png": ["kobra-2-neo/kobra-one-piece-fitted.png", "The one-piece holder on the Kobra 2 Neo's print head, from three sides, with the knob in front"],
+  "a1-two-part.png": ["a1-two-part/a1-two-part-fitted.png", "The two-part holder slid up onto its backplate, seen from the front"],
 };
 const KIND = { ".stl": ["STL", "to print"], ".step": ["STEP", "to change in Fusion, FreeCAD, Onshape, SolidWorks or any CAD"], ".3mf": ["3MF", "Bambu Studio project, every setting made"] };
 
@@ -46,10 +59,23 @@ const SCREWS = ["5 × M3 heat-set inserts (the holes are 4.8 mm wide and 6 mm de
 function combo(printer, fil, ins) {
   const F = fil.toUpperCase();
   if (printer === "a1" && ins === "no-inserts") return {
-    title: "Bambu Lab A1 with no inserts: not here yet",
-    body: `<p>The A1's version with no screws slides onto the rails of Elli's backplate, and her licence doesn't allow sharing files made from hers.
-        Print the screw-on version instead (pick <b>Yes</b> above), or Elli's own <a href="https://makerworld.com/en/models/1247876-plotter" target="_blank" rel="noopener">Plotter</a>
-        from MakerWorld, which needs no screws.</p>` };
+    title: `Bambu Lab A1, two part, ${F}`,
+    picture: "a1-two-part.png",
+    files: [`a1-two-part-${F}-ready-to-print.3mf`, `a1-two-part-holder-${F}.stl`, `a1-two-part-holder-${F}.step`, `a1-two-part-backplate-${F}.stl`,
+      `a1-two-part-backplate-${F}.step`, "knob-long.stl", "knob-long.step"],
+    need: ["Nothing to buy: no inserts or screws, and the knob that clamps the pen is printed too", "A hex key or drill bit, 1.5 to 3 mm, to set the pressure"],
+    steps: `<li>Easiest: open the ready-to-print 3MF in Bambu Studio and print it on the A1, holder, backplate and knob together. Or slice the STLs: holder front face down,
+            backplate grooved face down, no supports, knob with 5 walls. Print the holder and backplate in ${F}: the springs and the latch are sized for it.</li>
+          <li><b>No supports, and brim off on the holder.</b> Its pen block is 0.35 mm from the frame, and a brim or supports would weld it solid. (The 3MF already has them off.)</li>
+          <li>Clip the backplate onto the print head like any A1 backplate. Slide the holder up onto it from below, its two tongues in the backplate's two grooves: it clicks, then push on until it stops.
+            To take it off, pull it straight down. Steady it with your other hand when you pull a cap off a pen.</li>
+          <li>Screw the knob into the front of the pen block, holding the block, not the pen. Slide pens in from the top.</li>
+          <li>At pause 2, slide a hex key into the 1 mm gap above the pillar beside the pen block, clamp the pen touching the paper, then pull the key out.
+            The key sets the pressure: ${fil === "pla" ? "1.5 mm about 50 g, 2 mm about 65 g, 2.5 mm about 85 g, 3 mm about 100 g" : "1.5 mm about 40 g, 2 mm about 50 g, 2.5 mm about 65 g, 3 mm about 80 g"}.</li>
+          <li>In Handplot's <b>Printer settings</b>: <b>Pause 2: attach the pen</b> 120 s, and <b>Pen-up height</b> = your writing height + the hex key's size + 2 mm.</li>
+          <li>The pen sits in a different place from Elli's Plotter, so run the <a href="/#calibrate">pen offset test</a> once.</li>`,
+    readme: REPO + "a1-two-part/README.md",
+  };
   if (ins === "inserts") {
     const a1 = printer === "a1";
     return {
@@ -134,7 +160,7 @@ ${opts.map(([v, t]) => `          <option value="${v}">${esc(t)}</option>`).join
       </label>`;
 
 const title = "Download a 3D printed pen holder for the Bambu Lab A1 and Anycubic Kobra 2 Neo: STL and STEP | Handplot";
-const desc = "A sprung pen holder for writing and drawing with a 3D printer: the pen gives on two printed springs, so it presses evenly. STL, STEP and 3MF files, in PETG or PLA, screw-on or one piece.";
+const desc = "A sprung pen holder for writing and drawing with a 3D printer: the pen gives on two printed springs, so it presses evenly. STL, STEP and 3MF files, in PETG or PLA, screw-on, one piece or two part with no screws.";
 const ld = { "@context": "https://schema.org", "@type": "WebPage", name: "Pen holder downloads", url: SITE + "downloads", description: desc,
   isPartOf: { "@type": "WebSite", name: "Handplot", url: SITE },
   breadcrumb: { "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "Handplot", item: SITE }, { "@type": "ListItem", position: 2, name: "Downloads", item: SITE + "downloads" }] } };

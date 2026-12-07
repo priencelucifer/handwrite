@@ -16,6 +16,15 @@ backplate: the outline, wall heights, clips, tabs and clearance hole. None of he
 **Anycubic Kobra 2 Neo:** the same holder screws onto a mount that clips onto the Kobra's print head. See
 [kobra-2-neo/](kobra-2-neo/README.md).
 
+**No inserts or screws (A1):** the holder and the backplate printed as one part, with the pen clamped by a printed knob
+and longer springs: up to 8 mm of travel and about 40 to 185 g of pressure (PETG). See
+[a1-one-piece/](a1-one-piece/README.md).
+
+**No inserts or screws, two parts (A1 and Kobra 2 Neo):** a slim backplate clips onto the toolhead and the holder slides
+up onto it on two dovetails until a printed latch clicks; pull it down to take it off. Long springs, a printed knob and
+a jaw that holds the pen down toward its tip. See [a1-two-part/](a1-two-part/README.md), and for the Kobra
+[kobra-2-neo/](kobra-2-neo/README.md#two-part-no-inserts-or-screws).
+
 There are two versions because PLA is stiffer than PETG. The PLA springs are longer, so both press about the same.
 
 | | PETG | PLA |

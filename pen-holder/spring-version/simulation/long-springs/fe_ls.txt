@@ -1,0 +1,49 @@
+knob 8012 mm3
+Pen tip 35 mm below the block centre, on the axis of a 7 mm pen. Stresses are surface (von Mises) values: 'blade' = the springs, 'ends' = their last 1 mm (sharp corners, see corner_study.py), 'frame' = the rest.
+
+== PETG, long S-springs at their working point (4 mm up): 22949 elements, 91722 unknowns; springs x -23.74..21.16 (44.90 mm)
+  spring rate 0.261 N/mm = 26.6 g/mm at the pen tip (frame rigid: 29.3 g/mm)
+  per mm of give: blade 2.5 (20,22,19), ends 2.6 (21,22,-19), frame 0.9 (22,25,19) MPa
+    block slides x -1.1 um, y +3.8 um, tilts [-0.091 -0.02   0.007] deg per mm
+  drag 0.3 N sideways  : tip moves  41.0 um (frame rigid: 13.4 um)
+  drag 0.3 N front/back: tip moves 142.1 um (frame rigid: 33.2 um)
+  push toward the back at (0, 31.65, 4.0), per N: blade 1.6 (-22,22,19), ends 2.7 (-23,22,19), frame 1.7 (-24,21,19) MPa
+    block back moves 202 um/N (reaches the frame, 3 mm, at 15 N); springs reach 30 MPa at 18 N; buckle at 22 N
+  screw torque 0.5 N m at (0, 31.65, 4.0): blade 8.6 (-22,22,-19), ends 14.2 (-23,22,-19), frame 9.8 (-24,2,-19) MPa; buckles at 0.68 N m
+  knock at the tip +x        , per N: blade 1.5 (-22,22,-19), ends 2.2 (-23,22,-19), frame 1.4 (-24,21,-19) MPa
+    springs reach 30 MPa at 20.3 N; buckle at 24.4 N; block reaches the frame at 8 N
+  knock at the tip -x        , per N: blade 1.5 (-22,22,-19), ends 2.2 (-23,22,-19), frame 1.4 (-24,21,-19) MPa
+    springs reach 30 MPa at 20.3 N; buckle at 8.3 N; block reaches the frame at 8 N
+  knock at the tip +y (front), per N: blade 3.7 (20,22,-19), ends 5.9 (21,22,-19), frame 3.2 (-24,21,-19) MPa
+    springs reach 30 MPa at 8.2 N; buckle at 11.0 N; block no stop that way
+  knock at the tip -y (back) , per N: blade 3.7 (20,22,-19), ends 5.9 (21,22,-19), frame 3.2 (-24,21,-19) MPa
+    springs reach 30 MPa at 8.2 N; buckle at 11.0 N; block reaches the frame at 9 N
+  push at the top of the pen sideways  , per N: blade 2.9 (-22,22,19), ends 4.4 (-23,22,19), frame 2.7 (-24,21,19) MPa
+    springs reach 30 MPa at 10.5 N; buckle at 8.5 N
+  push at the top of the pen front/back, per N: blade 9.5 (20,22,19), ends 14.7 (21,22,19), frame 7.3 (-24,21,19) MPa
+    springs reach 30 MPa at 3.2 N; buckle at 4.0 N
+  moving mass 26.8 g: sags 1.01 mm under its own weight; lowest natural frequencies 15, 44, 77, 100 Hz
+Pen tip 35 mm below the block centre, on the axis of a 7 mm pen. Stresses are surface (von Mises) values: 'blade' = the springs, 'ends' = their last 1 mm (sharp corners, see corner_study.py), 'frame' = the rest.
+
+== PLA, long S-springs at their working point (2 mm up): 22121 elements, 88017 unknowns; springs x -23.74..21.16 (44.90 mm)
+  spring rate 0.337 N/mm = 34.3 g/mm at the pen tip (frame rigid: 37.7 g/mm)
+  per mm of give: blade 4.6 (20,25,19), ends 4.7 (21,25,19), frame 1.6 (22,26,19) MPa
+    block slides x -0.5 um, y +2.0 um, tilts [-0.111 -0.015  0.005] deg per mm
+  drag 0.3 N sideways  : tip moves  43.8 um (frame rigid: 20.0 um)
+  drag 0.3 N front/back: tip moves 135.5 um (frame rigid: 46.2 um)
+  push toward the back at (0, 31.65, 2.0), per N: blade 2.1 (-22,25,19), ends 3.3 (-23,25,19), frame 1.6 (-24,23,19) MPa
+    block back moves 154 um/N (reaches the frame, 3 mm, at 19 N); springs reach 30 MPa at 14 N; buckle at 28 N
+  screw torque 0.5 N m at (0, 31.65, 2.0): blade 8.4 (-22,25,-19), ends 13.4 (-23,25,-19), frame 10.2 (22,29,-9) MPa; buckles at 0.95 N m
+  knock at the tip +x        , per N: blade 2.0 (-22,25,-19), ends 2.9 (21,25,-19), frame 1.4 (-24,23,-19) MPa
+    springs reach 30 MPa at 14.6 N; buckle at 25.7 N; block reaches the frame at 7 N
+  knock at the tip -x        , per N: blade 2.0 (-22,25,-19), ends 2.9 (21,25,-19), frame 1.4 (-24,23,-19) MPa
+    springs reach 30 MPa at 14.6 N; buckle at 10.6 N; block reaches the frame at 7 N
+  knock at the tip +y (front), per N: blade 5.4 (-22,25,-19), ends 8.3 (21,25,-19), frame 3.6 (22,23,-19) MPa
+    springs reach 30 MPa at 5.5 N; buckle at 13.1 N; block no stop that way
+  knock at the tip -y (back) , per N: blade 5.4 (-22,25,-19), ends 8.3 (21,25,-19), frame 3.6 (22,23,-19) MPa
+    springs reach 30 MPa at 5.5 N; buckle at 13.1 N; block reaches the frame at 10 N
+  push at the top of the pen sideways  , per N: blade 3.3 (-22,25,19), ends 4.7 (-23,25,19), frame 2.4 (-24,2,19) MPa
+    springs reach 30 MPa at 9.0 N; buckle at 11.2 N
+  push at the top of the pen front/back, per N: blade 13.3 (20,25,19), ends 20.4 (21,25,19), frame 8.3 (22,23,19) MPa
+    springs reach 30 MPa at 2.3 N; buckle at 5.1 N
+  moving mass 26.4 g: sags 0.77 mm under its own weight; lowest natural frequencies 17, 47, 86, 106 Hz

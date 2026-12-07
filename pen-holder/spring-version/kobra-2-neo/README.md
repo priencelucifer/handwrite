@@ -15,7 +15,8 @@ M3 × 12 screws, from behind, just as on the A1 backplate.
 | `kobra-fitted.png`, `kobra-mount-views.png` | pictures |
 
 The holder is `../PETG/spring-pen-holder-PETG.stl` or `../PLA/spring-pen-holder-PLA.stl`. Print the one that matches
-your filament, as for the A1. For a version with no screws or inserts, see [No inserts: one piece](#no-inserts-one-piece).
+your filament, as for the A1. For a version with no screws or inserts, see [No inserts: one piece](#no-inserts-one-piece),
+or [Two part](#two-part-no-inserts-or-screws): the A1 two-part holder, which slides on and off.
 
 ## How it holds on
 
@@ -150,6 +151,73 @@ part is the same as `kobra-mount`, so its grip below applies.
 
   The same as the A1 knob version within a few %, and a little steadier sideways, because the solid back wall and the
   side wall stiffen the frame. The table of pressures above holds.
+
+## Two part: no inserts or screws
+
+The A1 two-part holder ([../a1-two-part/](../a1-two-part/README.md)) slides onto this mount instead of a backplate.
+It's the same clip-on mount as above (arms, pads and ledges unchanged), with the three screw holes filled and the A1
+two-part backplate's two dovetail grooves, channel and latch cut into its front plate. The holder slides up onto it
+from below until the latch clicks, and comes off with a pull down. The holder, the knob, the pen jaw and everything
+about the pen and its pressure are exactly as on the A1.
+
+![Two-part holder on its Kobra mount](kobra-two-part-fitted.png)
+
+| File | What |
+|---|---|
+| `kobra-two-part-PETG-ready-to-print.3mf`, `kobra-two-part-PLA-ready-to-print.3mf` | **the easy way:** a Bambu Studio project for the A1 with the holder, the mount and the knob on one plate and every setting already made |
+| `kobra-two-part-mount-PETG.stl`, `kobra-two-part-mount-PLA.stl` | the mount, lying as it prints: front face down. The two differ only in the latch tab, sized for the filament |
+| `kobra-two-part-mount-PETG.step`, `kobra-two-part-mount-PLA.step` | CAD, placed as on the printer, like `kobra-mount.step` |
+| `../a1-two-part/a1-two-part-holder-PETG.stl`, `-PLA.stl`, `../a1-two-part/knob-long.stl` | the holder and the knob, the same files as on the A1 |
+| `kobra-two-part-fitted.png`, `kobra-two-part-mount.png` | pictures |
+
+Print the holder and the mount that match your filament.
+
+**Printing:** open the ready-to-print 3MF in Bambu Studio and print it on the A1: holder, mount and knob together,
+1 h 56 min and about 44 g in PETG, 1 h 35 min and about 43 g in PLA, no warnings. No supports, brim off on the holder
+(its pen block is 0.35 mm from the frame), 5 walls on the knob. The mount alone: 52 min (PETG) or 41 min (PLA), 16 g.
+Everything in [../a1-two-part/README.md#printing](../a1-two-part/README.md#printing) applies.
+
+**Fitting:**
+
+1. Slide the mount onto the head from the front as in [Fitting](#fitting), step 4.
+2. Hold the holder upright below the mount, its two tongues in line with the two grooves that open at the mount's
+   bottom edge, and slide it straight up. It clicks; keep pushing until it stops.
+3. To take it off, steady the head and pull the holder straight down. Steady it too when you pull a cap off a pen.
+4. Clamp the pen and set the pressure as on the A1:
+   [Clamping the pen and setting the pressure](../a1-two-part/README.md#clamping-the-pen-and-setting-the-pressure).
+   Everything in [Before the first plot](#before-the-first-plot) applies too. The holder hangs about 20 mm below the
+   cover's lowest edge, so choose a writing height that keeps it clear of the paper.
+
+**What's different from the A1 backplate:** the Kobra plate is 7.3 mm thick instead of 4, so the latch's slots go
+right through it, and its top edge is raised 2.5 mm over the right-hand groove and the latch so the groove's closed end
+and the tab's root have solid plastic above them. The raised part is 4 mm thick and has about 4 mm of air behind it,
+and its top is about 7 mm below the fan opening.
+
+**Checked in the computer** (not printed or fitted yet):
+
+- **Sliding on:** slid along its whole path in CAD, the holder touches the mount only where intended, as on the A1:
+  the latch bump over the tooth for the first 3 mm, and the two ribs on the left tongue. Both tongues stop on the
+  closed ends of their grooves.
+- **Fit on the cover model:** the mount's clip is unchanged. The holder stays at least 4.8 mm in front of the cover,
+  and the raised edge 4.1 mm; the rest of the plate keeps its 1.1 mm.
+- **Slicing:** each project slices with no warnings, and no line crosses the latch's slots. The overhangs are the same
+  as on the A1 backplate: the tops of the grooves, the roof of the bump's channel and a 3 mm bridge in the tab.
+- **The latch, simulated** (`../simulation/latch_fe.py`, the plate held where it runs on past the latch), friction 0.2
+  to 0.5:
+
+| | PETG mount in PETG | PLA mount in PLA |
+|---|---|---|
+| Pull to take the holder off | 2.0 to 3.9 N | 2.2 to 4.1 N |
+| … at friction 0.8 | 9.8 N, no jam | 10.4 N, no jam |
+| Push to click it on | 1.0 to 1.9 N | 1.1 to 2.0 N |
+| Peak stress at the tab's root | 18 MPa | 24 MPa |
+| … at friction 0.8, at the start of the recess | 30 MPa | 38 MPa |
+| Tab buckles at (× the push or pull) | 15 or more | 17 or more |
+| Resting push holding the holder up | 0.6 N | 0.75 N |
+
+  Within a few % of the A1 backplate's, so everything in
+  [The latch](../a1-two-part/README.md#the-latch) applies, including printing the mount in the filament it's made for.
+  The tab's back moves at most 0.12 mm toward the cover, with about 4 mm of air there.
 
 ## Tested in the computer
 
