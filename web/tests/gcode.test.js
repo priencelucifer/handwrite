@@ -120,7 +120,7 @@ test("printer sounds: Bambu's own start and finish tunes, ours for pauses; none 
   assert.throws(() => G.resolve(withSet({ "printer.sounds": "yes" })), G.WriteError);
   // after the pen is clamped, the resume tune plays only once the pen is lifted off the paper
   const lines = gcode.split("\n"), clamp = lines.indexOf(`G4 S${cfg.printer.pen_pause_s}`, lines.indexOf("; attach the pen: slide it down until it touches the paper, then clamp it"));
-  assert.match(lines[clamp + 1], /^G1 Z12\.00/);
+  assert.match(lines[clamp + 1], new RegExp(`^G1 Z${cfg.printer.z_lift.toFixed(2)} `));
 });
 
 test("text edge cases", () => {
@@ -546,9 +546,10 @@ test("lines never write into the line above, even at full wobble: at most a ligh
   }
 });
 
-test("defaults: the Plotter holder's offset, and the paper where placePaper puts it", () => {
+test("defaults: the A1 two-part holder's offset (measured on a printed one) and 4 mm pen lift, and the paper where placePaper puts it", () => {
   const s = G.DEFAULT_SETTINGS;
-  assert.deepStrictEqual(G.offsetFromTest(s, 106, 85), { offset_x: s.printer.offset_x, offset_y: s.printer.offset_y });
+  assert.deepStrictEqual(G.offsetFromTest(s, 96.5, 92), { offset_x: s.printer.offset_x, offset_y: s.printer.offset_y });
+  assert.strictEqual(s.printer.z_lift - s.printer.z_draw, 4); // the sprung holder drags with less (its 2 mm key plus 2 mm)
   assert.deepStrictEqual(G.placePaper(G.resolve(s)), { x: s.paper.x, y: s.paper.y });
 });
 

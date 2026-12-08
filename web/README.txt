@@ -8,7 +8,8 @@ Keep all the files together in one folder.
 1. Type your text and pick a handwriting style.
 2. Choose your printer (Bambu Lab, or any of 400+ printers from OrcaSlicer's list) and paper. Drag the paper on
    the build plate to where it will sit.
-3. Using the "Plotter" pen holder by Elli (MakerWorld)? Its pen offset, X 1 and Y -25 mm, is the default: skip this step.
+3. Using Handplot's two-part pen holder on an A1 (handplot.org/downloads)? Its pen offset, X -8.5 and Y -32 mm, is the
+   default: skip this step.
    Otherwise open "Printer settings" once and enter your pen offset (the BambuPlot "tool offset"), or measure it:
    "Save offset test G-code", push A4 paper into the top-left (far-left) corner of the plate, run the file, then type in how far
    the long line is below the paper's top edge and the short mark from its left edge (the offset fills in), and click Save.

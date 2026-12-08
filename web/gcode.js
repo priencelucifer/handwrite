@@ -205,11 +205,12 @@
   const tune = (model, name) => ["M17", "M400 S1", "M1006 S1",
     ...tuneOf(model, name).map(s => "M1006 " + s.map((v, i) => "ABLCDMEFN"[i] + v).join(" ")), "M1006 W"];
 
-  // Pen offset: the "Plotter" pen holder by Elli (MakerWorld 1247876) on an A1, from the offset test (short mark 106, long line 85).
+  // Pen offset: Handplot's A1 two-part sprung holder (pen-holder/spring-version/a1-two-part), from the offset test on a printed
+  // one (short mark 96.5, long line 92). z_lift: 4 mm of lift, as the sprung holder needs (its 2 mm key plus 2 mm; less drags).
   // paper x/y: placePaper() of these defaults, so the first page sits where the pen reaches.
   const DEFAULT_SETTINGS = {
-    printer: { model: "Bambu Lab A1", bed_x: 256, bed_y: 256, bed_z: 150, offset_x: 1, offset_y: -25,
-      paper_pause_s: 30, pen_pause_s: 30, shift_pause_s: 45, page_pause_s: 60, z_draw: 10, z_lift: 12, press_bottom: 0, level: true,
+    printer: { model: "Bambu Lab A1", bed_x: 256, bed_y: 256, bed_z: 150, offset_x: -8.5, offset_y: -32,
+      paper_pause_s: 30, pen_pause_s: 30, shift_pause_s: 45, page_pause_s: 60, z_draw: 10, z_lift: 14, press_bottom: 0, level: true,
       z_feed: 600, draw_feed: 1500, travel_feed: 6000, settle_ms: 60, sounds: true, dry_run: false, wait_resume: false },
     // wait_resume: pause 1 (place the paper) and the wait between pages in one file are the printer's own pause, until
     // resumed on the printer, instead of a set time (on Bambu Lab printers only when asked for: their pause warms the nozzle)
@@ -218,7 +219,7 @@
     // the bed the printer's own way after homing, while the pen is still out, and write with the printer's correction on
     // ruling: mm between the printed lines of ruled paper (0 = plain); first_line: mm from the top edge to the first
     // printed line; margin_line: mm from the left edge to the printed margin line (0 = none)
-    paper: { size: "A5", orientation: "portrait", x: 55, y: 10, width: 148, height: 210, margin: 15, margin_y: 15, slide: false,
+    paper: { size: "A5", orientation: "portrait", x: 50, y: 7, width: 148, height: 210, margin: 15, margin_y: 15, slide: false,
       ruling: 0, first_line: 20, margin_line: 0 },
     writing: { style: "s:neat-1", bias: 1.8, wobble: 1, x_height: 2.8, line_spacing: 8, word_spacing: 1, header: "", page_numbers: false,
       code: false, indent: 0.55, mistakes: 0, slip_cut: true, slip_scribble: true, slip_forgot: true, slip_touch: true }, // code: the text is a program (words(): _ and * written); indent: x-heights per space a line starts with; mistakes: crossed-out slips per 100 words
@@ -250,7 +251,7 @@
     if (round2(pr.z_draw) - round2(pr.press_bottom) < 2)
       throw new WriteError("Writing height less the extra pressure at the bottom must stay at least 2 mm.");
     if (round2(pr.z_lift) - round2(pr.z_draw) < MIN_PEN_LIFT)
-      throw new WriteError(`Pen-up height must be at least ${MIN_PEN_LIFT} mm above the writing height.`);
+      throw new WriteError(`Pen lift must be at least ${MIN_PEN_LIFT} mm.`);
     if (Math.max(pr.z_draw + CLEARANCE, pr.z_lift + 10 + (pr.dry_run ? DRY_RUN_LIFT : 0)) > pr.bed_z)
       throw new WriteError(`Writing height is too high for this printer (max Z ${pr.bed_z} mm).`);
     const p = cfg.paper;

@@ -88,10 +88,10 @@ and word gaps are never the same twice.
 3. Type your text, pick a handwriting, choose your printer and paper.
 4. Click **Save G-code** and send the file to the printer like any other plain `.gcode` file.
 
-You need a pen holder on the print head. Handplot is set up for [**Plotter** by Elli](https://makerworld.com/en/models/1247876-plotter#profileId-1269790) (A1 and A1 mini, Stabilo pens),
-free on MakerWorld. Or print one of the [spring pen holders](pen-holder/spring-version/README.md) here, for the A1 and the
-Anycubic Kobra 2 Neo, with screws or with none ([two part](pen-holder/spring-version/a1-two-part/README.md)); pick
-yours on [handplot.org/downloads](https://handplot.org/downloads).
+You need a pen holder on the print head. Handplot is set up for its own [**two-part pen holder**](pen-holder/spring-version/a1-two-part/README.md)
+for the A1: a backplate that clips onto the print head and a sprung holder that slides onto it, no inserts or screws.
+It also fits the Anycubic Kobra 2 Neo with its own mount. Pick yours on [handplot.org/downloads](https://handplot.org/downloads).
+Other [spring pen holders](pen-holder/spring-version/README.md) are here too.
 
 The first time, open **Printer settings** and set your pen heights and [pen offset](#calibrate-the-pen-offset).
 
@@ -114,7 +114,7 @@ Do a dry run first, and stay with the printer the first time.
 The pen sits a little to the side of the nozzle. The app needs to know by how much, so the writing lands where the
 preview shows it and the pen never runs off the edge of the plate.
 
-With the [Plotter holder](https://makerworld.com/en/models/1247876-plotter#profileId-1269790) the offset is **X 1, Y −25 mm**, and that's the
+With the [two-part holder](pen-holder/spring-version/a1-two-part/README.md) on an A1 the offset is **X −8.5, Y −32 mm**, and that's the
 default, so you can skip this. For any other holder:
 
 1. In **Printer settings → Pen offset**, click **Save offset test G-code** and run it.
@@ -164,7 +164,7 @@ K1, Elegoo Neptune 4, …): there, use **Press harder toward the bottom** in Pri
 
 A wrong move can crash the print head, so the G-code is checked in layers before it is saved:
 
-- **Settings** are range-checked. A pen-up height too close to the paper, a writing height too high for the printer,
+- **Settings** are range-checked. A pen lift too small, a writing height too high for the printer,
   or borders too big for the page are refused with a plain message.
 - **Every pen-down point** must be on the paper and where the pen can reach without leaving the plate, taking the pen offset into account.
 - **Every coordinate written to the file** is checked once more against the bed and the P1/X1 filament-cutter corner.

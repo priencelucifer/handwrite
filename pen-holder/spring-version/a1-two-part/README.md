@@ -15,6 +15,10 @@ The same holder also slides onto a mount for the Anycubic Kobra 2 Neo: see
 
 ![Fitted on the backplate](a1-two-part-fitted.png)
 
+Printed in PLA from the ready-to-print project and writing on an A1:
+
+![On the A1, writing](a1-two-part-photo-on-printer.jpg) ![The three printed parts](a1-two-part-photo-parts.jpg)
+
 | File | What |
 |---|---|
 | `a1-two-part-PETG-ready-to-print.3mf`, `a1-two-part-PLA-ready-to-print.3mf` | **the easy way:** a Bambu Studio project for the A1 with the holder, the backplate and the knob on one plate and every setting already made |
@@ -22,7 +26,7 @@ The same holder also slides onto a mount for the Anycubic Kobra 2 Neo: see
 | `a1-two-part-backplate-PETG.stl`, `a1-two-part-backplate-PLA.stl` | the backplate, lying as it prints: the face the holder slides onto down. The two differ only in the latch tab, sized for the filament |
 | `knob-long.stl` | the knob, standing on its head as it prints |
 | `*.step` | CAD of each part. Holder and backplate as they sit on the printer (up = +Y, front = −Z, like the other A1 backplates); the knob as it prints |
-| `a1-two-part-fitted.png`, `a1-two-part-side.png`, `a1-two-part-backplate.png`, `knob-long.png` | pictures |
+| `a1-two-part-fitted.png`, `a1-two-part-side.png`, `a1-two-part-backplate.png`, `knob-long.png` | pictures; `*-photo-*.jpg`: photos of a printed one |
 
 Print the holder and the backplate that match your filament: the springs and the latch tab are sized for it. Any
 holder fits either backplate, and the knob can be either. PETG and PLA both work; PETG lasts longer, because PLA
@@ -64,15 +68,17 @@ down off the backplate.
 ## Clamping the pen and setting the pressure
 
 1. Screw the knob into the front of the pen block until its tip just shows in the pen window.
-2. In Handplot's Printer settings: Pause 2: attach the pen, 120 s. **Pen-up height: the writing height plus the key
-   size plus 2 mm** (for example, writing height 10 mm and a 2 mm key: 14 mm). That lifts the pen about 2 mm off the
-   paper.
+2. In Handplot's Printer settings: Pause 2: attach the pen, 120 s. **Pen lift: the key size plus 2 mm** (4 mm, the
+   app's default, with a 2 mm key). That lifts the pen about 2 mm off the paper; with less, the springs keep it on the
+   paper and it drags between strokes.
 3. At pause 2, seen from the front, find the narrow pillar left of the pen block and the 1 mm gap between its top and
    the bar above it. Push the pen block up with a fingertip, slide the key into that gap from the front, lying flat,
    and let go. The block now rests on the key.
 4. Slide the pen down until it touches the paper, hold the pen block, and turn the knob finger-tight.
 5. Pull the key out. The springs now press the pen onto the paper.
-6. The first time, run Handplot's pen offset test.
+6. The pen offset is the app's default: **X −8.5, Y −32 mm**, measured with the offset test on a printed one (short
+   mark 96.5 mm, long line 92 mm). If you opened the app before, type it into Printer settings → Pen offset, or run the
+   offset test yourself.
 
 | Hex key or drill bit | PETG | PLA | For |
 |---|---|---|---|

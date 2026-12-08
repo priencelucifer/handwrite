@@ -56,8 +56,8 @@ warnings). Nothing to set: no supports, brim off on the part, 5 walls on the kno
 2. Screw the knob into the front of the pen block until its tip just shows in the pen window. **Hold the pen block
    whenever you turn the knob:** its torque goes into the springs, and these long springs give way at about 0.7 N·m
    (PETG) or 1 N·m (PLA), which a hard twist of the knob can reach.
-3. In Handplot's Printer settings: Pause 2: attach the pen, 120 s. Pen-up height: the writing height plus the key size
-   plus 1 mm (for example, writing height 10 mm and a 4 mm key: 15 mm).
+3. In Handplot's Printer settings: Pause 2: attach the pen, 120 s. Pen lift: the key size plus 1 mm
+   (for example, 5 mm with a 4 mm key).
 4. At pause 2, seen from the front, find the narrow pillar left of the pen block and the small gap between its top and
    the bar above it (not the big gap at its bottom). Push the pen block up with a fingertip, slide the key into that
    gap from the front, lying flat, and let go. The block now rests on the key, lifted.

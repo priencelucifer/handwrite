@@ -446,22 +446,12 @@
   /* 02 pen holder */
   .spec { display: grid; grid-template-columns: minmax(0,5fr) minmax(0,7fr); gap: 40px; align-items: center; padding: 28px; }
   .holder-fig { margin: 0; background: var(--sheet); border: 1px solid var(--line); border-radius: var(--r-md); }
-  .holder-fig svg { display: block; width: 100%; height: auto; }
+  .holder-fig img { display: block; width: 100%; height: auto; border-radius: inherit; }
   .spec-copy p { margin: 0 0 14px; max-width: 60ch; }
   .spec-line { font: 500 20px/1.3 var(--font-mono); color: var(--accent); }
   .spec-line span { display: block; margin-bottom: 8px; font: 650 11.5px/1 var(--font-sans); letter-spacing: .16em; text-transform: uppercase; color: var(--text-3); }
   .spec-copy .small { font-size: 14.5px; color: var(--text-3); }
   .spec-copy .btn { margin-top: 10px; }
-  .hx-part { fill: color-mix(in srgb, var(--head-line) 12%, transparent); stroke: var(--head-line); stroke-width: 1.25; }
-  .hx-fins { stroke: var(--head-line); stroke-width: .6; opacity: .45; fill: none; }
-  .hx-lead { stroke: var(--head-line); stroke-width: .75; stroke-dasharray: 2 3; fill: none; }
-  .h-ring { fill: color-mix(in srgb, var(--sheet-accent) 14%, transparent); stroke: var(--sheet-accent); stroke-width: 1.5; }
-  .h-tip { fill: var(--sheet-accent); }
-  .h-dim { stroke-dasharray: 1 2; }
-  .spec.in .h-pen { animation: pen-slide 900ms var(--e-out) 250ms both; }
-  @keyframes pen-slide { from { transform: translateY(-60px); } }
-  .spec.in .h-dim { animation: draw 500ms var(--e-ink) 950ms both; }
-  .spec.in .h-lbl { animation: fadein 400ms var(--e-out) 1.1s both; }
   @media (max-width: 860px) { .spec { grid-template-columns: minmax(0,1fr); gap: 24px; padding: 20px; } }
 
   /* steppers (#cal, #print) */
@@ -871,7 +861,7 @@
     <figure class="machine">
       <div class="m-win">
         <div class="m-bar">
-          <span class="dro" aria-hidden="true">X <b id="droX">0.00</b>Y <b id="droY">0.00</b><span class="dro-z">Z <b id="droZ">12.00</b></span></span>
+          <span class="dro" aria-hidden="true">X <b id="droX">0.00</b>Y <b id="droY">0.00</b><span class="dro-z">Z <b id="droZ">14.00</b></span></span>
           <span class="pen-state" id="penState" aria-hidden="true">pen up</span>
           <button type="button" class="m-toggle" id="heroToggle" aria-label="Pause animation" hidden>
             <svg class="i-pause" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="2.5" y="2" width="3" height="10" rx="1" fill="currentColor"/><rect x="8.5" y="2" width="3" height="10" rx="1" fill="currentColor"/></svg>
@@ -1045,37 +1035,15 @@
       </div>
       <div class="card spec rv fig">
         <figure class="holder-fig">
-          <!-- photo slot: a photo of the holder on the user's printer can replace this drawing; needs alt text -->
-          <svg viewBox="0 0 320 220" aria-hidden="true">
-            <rect class="hx-part" x="-10" y="12" width="340" height="26"/>
-            <path class="hx-lead" d="M-10 25H330"/>
-            <rect class="hx-part" x="100" y="20" width="120" height="112" rx="14"/>
-            <path class="hx-fins" d="M124 36v80M142 36v80M160 36v80M178 36v80M196 36v80"/>
-            <circle class="hx-part" cx="160" cy="90" r="9"/>
-            <path d="M145 90h30M160 75v30" stroke="var(--head-line)" stroke-width=".9"/>
-            <rect class="hx-part" x="150" y="130" width="26" height="14" rx="3"/>
-            <g class="h-pen"><circle class="h-ring" cx="162.4" cy="150" r="11"/><circle class="h-tip" cx="162.4" cy="150" r="2.2"/></g>
-            <path class="hx-lead" d="M171 90H236M175 150H236"/>
-            <path class="dim h-dim" pathLength="1" d="M244 90V150M238 90H250M238 150H250"/>
-            <g class="h-lbl">
-              <path class="hx-lead" d="M90 90H150M90 150H150"/>
-              <text class="lbl-s" x="84" y="94" text-anchor="end">nozzle</text>
-              <text class="lbl-s on-accent-paper" x="84" y="154" text-anchor="end">pen</text>
-              <text class="dim-text" x="256" y="125">25 mm</text>
-              <text class="lbl-s" x="163" y="182" text-anchor="middle">X 1 mm</text>
-            </g>
-            <text class="lbl-s" x="160" y="210" text-anchor="middle">↓ FRONT</text>
-          </svg>
+          <img src="/holder-a1.jpg" width="640" height="720" loading="lazy" alt="The printed two-part pen holder on a Bambu Lab A1's print head, holding a blue pen, with its knob screwed in at the front.">
         </figure>
         <div class="spec-copy">
-          <p>Handplot is set up for <b>Plotter</b> by Elli: a pen holder that clips onto the print head of the A1 and A1 mini, no screws.
-            It's made for Stabilo pens and fits similar-sized markers. To fit it, take the front cover off the print head.</p>
-          <p class="spec-line"><span>Pen offset</span> X 1 · Y −25 mm</p>
-          <p>Its pen offset, <b>X 1 · Y −25 mm</b>, is already the app's default, so with this holder you can skip calibrating.</p>
-          <p class="small">Designed by Elli and shared free on MakerWorld, so it's downloaded from there.</p>
-          <p class="small">Or print ours: a sprung holder for the A1 and the Anycubic Kobra 2 Neo that presses the pen evenly, in PETG or PLA,
-            with STEP files to change it. <a href="/downloads">Download a sprung pen holder →</a></p>
-          <a class="btn primary lg" href="https://makerworld.com/en/models/1247876-plotter#profileId-1269790" target="_blank" rel="noopener">Download the pen holder <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>
+          <p>Handplot is set up for its own <b>two-part pen holder</b>: a backplate clips onto the A1's print head, and a sprung
+            holder slides onto it and clicks into a latch. No inserts, no screws: a printed knob clamps the pen, and two springs press it evenly onto the paper.</p>
+          <p class="spec-line"><span>Pen offset</span> X −8.5 · Y −32 mm</p>
+          <p>Its pen offset and pen lift are already the app's defaults, so with this holder you can skip calibrating.</p>
+          <p class="small">For the Bambu Lab A1, and the Anycubic Kobra 2 Neo with its own mount. Ready-to-print projects in PETG or PLA, with STEP files to change it.</p>
+          <a class="btn primary lg" href="/downloads">Download the pen holder</a>
         </div>
       </div>
     </div>
@@ -1098,8 +1066,8 @@
         <h2>Calibrate the pen offset</h2>
         <p class="intro">The pen sits a little beside the nozzle, usually in front of it. The app needs to know by how much, so the writing
           lands where the preview shows it and the pen never runs off the front of the plate.</p>
-        <p class="intro">Using the <a href="#holder">Plotter holder</a>? Its offset is
-          X 1, Y −25 mm, already filled in (if you opened the app before, type it into <span class="ui">Printer settings → Pen offset</span>).
+        <p class="intro">Using <a href="#holder">Handplot's pen holder</a> on an A1? Its offset is
+          X −8.5, Y −32 mm, already filled in (if you opened the app before, type it into <span class="ui">Printer settings → Pen offset</span>).
           If BambuPlot already works for you, copy its “tool offset” there instead. Otherwise, print the offset test once:</p>
       </div>
       <figure class="stepper rv fig" data-ms="5200">
@@ -1296,7 +1264,7 @@
             <text x="22" y="70" class="hx">hx</text>
             <path class="dim" d="M102 49V70 M98 49H106 M98 70H106"/><text x="109" y="63" class="dim-text t10">2.8 mm</text>
           </svg></div></div>
-        <div class="card set"><div><h3>Pen heights</h3><p><b>Writing height</b> is the nozzle's height while the pen is down; the pen is clamped touching the paper at this height in pause 2. <b>Pen-up height</b> is used between strokes, about 2 mm higher.</p><span class="def">10 mm · 12 mm</span></div>
+        <div class="card set"><div><h3>Pen heights</h3><p><b>Writing height</b> is the nozzle's height while the pen is down; the pen is clamped touching the paper at this height in pause 2. <b>Pen lift</b> is how far the nozzle rises between strokes. A sprung holder needs more than a stiff one, or the springs keep the pen on the paper and it drags: the hex key's size plus 2 mm.</p><span class="def">10 mm · lift 4 mm</span></div>
           <div class="viz"><svg viewBox="0 0 150 96" aria-hidden="true">
             <rect x="6" y="80" width="138" height="8" rx="2" class="plate"/>
             <g class="ph-move">
@@ -1306,7 +1274,7 @@
             <path class="dim" d="M98 52V80 M94 52H102"/><text x="104" y="68" class="dim-text t10">10 mm</text>
             <path d="M61 52H96" class="lead-line"/>
           </svg></div></div>
-        <div class="card set"><div><h3>Pen offset</h3><p>Where the pen tip is compared with the nozzle. X is left/right (negative = pen to the left); Y is front/back (negative = pen in front). Measure it with the offset test.</p><span class="def">X 1 · Y −25 (Plotter holder)</span></div>
+        <div class="card set"><div><h3>Pen offset</h3><p>Where the pen tip is compared with the nozzle. X is left/right (negative = pen to the left); Y is front/back (negative = pen in front). Measure it with the offset test.</p><span class="def">X −8.5 · Y −32 (Handplot holder, A1)</span></div>
           <div class="viz"><svg viewBox="0 0 150 96" aria-hidden="true">
             <text x="6" y="11" class="lbl-dark t8">↑ BACK</text><text x="6" y="92" class="lbl-dark t8">↓ FRONT</text>
             <path class="off-line" d="M100 24 L82 64"/>
@@ -1869,11 +1837,11 @@ if (!reduce && "IntersectionObserver" in window) {
 })();
 
 // hero: a printer seen from above writes the note. The bed stays put; the gantry carries the head front/back and the head crosses left/right;
-// the pen sits 25 mm in front of the nozzle (the Plotter default offset X 1, Y -25), G-code as gcode.js writes it.
+// the pen sits 32 mm in front of the nozzle (the default offset X -8.5, Y -32), G-code as gcode.js writes it.
 (() => {
   const svg = $("machine"), inkG = $("heroInk"), fig = svg && svg.closest(".machine"), btn = $("heroToggle");
   if (!svg || !inkG || !fig || !STROKES || !STROKES.hero) return;
-  const S = 2.4, X0 = 320 - 128 * S, GY = 170, BY = 600, OFF = { x: 1, y: -25 }, PX = { x: 23, y: 60, w: 210, h: 148 }; // px/mm, head's own line, bed Y=0 on screen, A5 landscape
+  const S = 2.4, X0 = 320 - 128 * S, GY = 170, BY = 600, OFF = { x: -8.5, y: -32 }, PX = { x: 23, y: 60, w: 210, h: 148 }; // px/mm, head's own line, bed Y=0 on screen, A5 landscape
   const K = 170 / (STROKES.hero.w + 8), IX = PX.x + 20, IY = PX.y + PX.h - 14; // mm per STROKES unit, ink origin on the bed
   // bed (mm, y toward the back): plate, grid, edge, taped sheet, ink
   const bed = el("g", { transform: `translate(${X0} ${BY})` }, svg), bedIn = el("g", { transform: `scale(${S} ${-S})` }, bed);
@@ -1910,10 +1878,10 @@ if (!reduce && "IntersectionObserver" in window) {
   // motion model: the moves gcode.js writes with the default speeds and heights
   const mm = strokes.map(s => s.map(([u, v]) => [IX + K * u, IY - K * v]));
   const f2 = v => v.toFixed(2), xy = ([x, y]) => `X${f2(x - OFF.x)} Y${f2(y - OFF.y)}`, frac = n => (Math.imul(n, 0x9e3779b1) >>> 0) / 4294967296;
-  const Z = { draw: 10, lift: 12 }, SETTLE = .06, SPEED = 6;
+  const Z = { draw: 10, lift: 14 }, SETTLE = .06, SPEED = 6;
   const lines = ["G90", "G21", "G28", "M104 S0", "G1 Z25.00 F600", `G0 ${xy(mm[0][0])} F6000`,
     "; place the paper: the first letter goes right under the pen holder", "G4 S30", "G1 Z10.00 F600",
-    "; attach the pen: slide it down until it touches the paper, then clamp it", "G4 S30", "G1 Z12.00 F600", "; PASS 1 of 1: paper slid 0 mm toward the back"];
+    "; attach the pen: slide it down until it touches the paper, then clamp it", "G4 S30", "G1 Z14.00 F600", "; PASS 1 of 1: paper slid 0 mm toward the back"];
   const PREAMBLE = lines.length, segs = [];
   let t = 0, at = mm[0][0];
   const add = (line, to, z0, z1, dur, ink) => { lines.push(line); segs.push({ t0: t, t1: t += dur, a: [...at, z0], b: [...to, z1], line: lines.length - 1, ink }); at = to; };
@@ -1926,9 +1894,9 @@ if (!reduce && "IntersectionObserver" in window) {
       const l = Math.hypot(s[j][0] - s[j - 1][0], s[j][1] - s[j - 1][1]);
       add(`G1 ${xy(s[j])}` + (j === 1 ? ` F${feed}` : ""), s[j], Z.draw, Z.draw, l / (feed / 60), { i: n, l0: done / K, l1: (done += l) / K });
     }
-    add("G1 Z12.00 F600", at, Z.draw, Z.lift, .2); add("G4 P60", at, Z.lift, Z.lift, SETTLE);
+    add("G1 Z14.00 F600", at, Z.draw, Z.lift, .2); add("G4 P60", at, Z.lift, Z.lift, SETTLE);
   });
-  add("G1 Z22.00 F600", at, Z.lift, 22, 1);
+  add("G1 Z24.00 F600", at, Z.lift, 24, 1);
   const T = t; // ~80 printer seconds
 
   const code = $("heroCode"), rows = code ? [...Array(6)].map(() => code.appendChild(document.createElement("li"))) : [];
@@ -1938,7 +1906,7 @@ if (!reduce && "IntersectionObserver" in window) {
   const dX = $("droX"), dY = $("droY"), dZ = $("droZ"), dPen = $("penState");
   let wasDown = null;
   function pose(x, y, z) { // x, y = pen point on the bed (mm)
-    const nx = x - OFF.x, ny = y - OFF.y, up = Math.min(1, Math.max(0, (z - Z.draw) / 2)), down = z <= Z.draw + .01;
+    const nx = x - OFF.x, ny = y - OFF.y, up = Math.min(1, Math.max(0, (z - Z.draw) / (Z.lift - Z.draw))), down = z <= Z.draw + .01;
     gan.setAttribute("transform", `translate(0 ${BY - S * ny - GY})`); // the gantry (beam + head) moves; the bed doesn't
     head.setAttribute("transform", `translate(${X0 + S * nx} ${GY})`);
     ring.setAttribute("transform", `scale(${1 + .12 * up + .01 * Math.max(0, z - 12)})`); tip.setAttribute("opacity", 1 - up * .7);

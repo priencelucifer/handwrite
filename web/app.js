@@ -1341,7 +1341,7 @@
     page_pause_s: ["Between pages", "s", "Only for \"Save all pages in one file\", on printers that can't pause until resumed, or Bambu Lab printers without Pause until I resume (their pause warms the nozzle beside the pen holder). After each page the pen lifts to the back of the plate (a bed that slides comes forward) and the printer waits this long: take the page out and put a new sheet where it was."],
     z_draw: ["Writing height", "mm", "Nozzle height while the pen is down. The pen is clamped touching the paper at this height in pause 2, so any height that clears the holder works. At least 2 mm."],
     press_bottom: ["Press harder toward the bottom", "mm", "If the writing gets fainter down the page, the bed sits a little lower there (the printer can't level the bed with a pen fitted). The pen goes this much lower by the bottom of the page, starting from nothing at the first letter. Try 0.3, then more if the last lines are still faint. 0 is off; at most 2."],
-    z_lift: ["Pen-up height", "mm", "Nozzle height when moving between strokes. About 2 mm above the writing height: handwriting lifts the pen thousands of times."],
+    z_lift: ["Pen lift", "mm", "How far the nozzle rises above the writing height between strokes. With a sprung pen holder the springs follow the paper down, so the pen needs more lift or it drags between strokes: the hex key's size plus 2 mm (4 mm with Handplot's holder and a 2 mm key). With a stiff holder 2 mm is enough; less is faster, as handwriting lifts the pen thousands of times."],
     offset_x: ["Pen offset X", "mm", "Pen tip position minus nozzle position, left/right: negative when the pen is left of the nozzle. BambuPlot calls this the tool offset."],
     offset_y: ["Pen offset Y", "mm", "Same, front/back: negative when the pen is in front of the nozzle. If it's wrong, the last lines can run off the front of the plate."],
     draw_feed: ["Writing speed", "mm/min", "1500 is about the speed of real handwriting."],
@@ -1373,7 +1373,9 @@
         row.innerHTML = `<label for="${id}"></label><div class="unit" data-unit=""><input type="number" id="${id}" step="any"></div><p></p>`;
         row.querySelector("label").textContent = label;
         row.querySelector(".unit").dataset.unit = unit;
-        Object.assign(row.querySelector("input"), { value: state.settings[sec][key], min: lo, max: hi });
+        // the pen lift is shown above the writing height, and saved as the height it lifts to (z_lift)
+        Object.assign(row.querySelector("input"), key === "z_lift" ? { value: +(state.settings.printer.z_lift - state.settings.printer.z_draw).toFixed(2), min: G.MIN_PEN_LIFT, max: hi }
+          : { value: state.settings[sec][key], min: lo, max: hi });
         row.querySelector("input").dataset.sec = sec; row.querySelector("input").dataset.key = key;
         row.querySelector("p").textContent = help;
         fs.append(row);
@@ -1387,6 +1389,7 @@
   function dialogSettings() {
     const next = structuredClone(state.settings);
     for (const inp of $("settingsBody").querySelectorAll("input[data-key]")) next[inp.dataset.sec][inp.dataset.key] = inp.value === "" ? NaN : +inp.value;
+    if ($("set_z_lift")) next.printer.z_lift = +(next.printer.z_draw + next.printer.z_lift).toFixed(2); // the field is the lift
     return next;
   }
   /** Pen offset test: print two lines on A4 in the plate's back-left corner, measure them, get the offset. */

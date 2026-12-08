@@ -115,8 +115,7 @@ From the STLs:
 1. Slide it onto the head from the front as in [Fitting](#fitting), step 4.
 2. Screw the knob into the front of the pen block until its tip just shows in the pen window. Hold the pen block
    whenever you turn the knob: its torque goes into the springs, and they buckle at about 1 N·m.
-3. In Handplot's Printer settings: Pause 2: attach the pen, 120 s. Pen-up height: the writing height plus the key size
-   plus 1 mm.
+3. In Handplot's Printer settings: Pause 2: attach the pen, 120 s. Pen lift: the key size plus 1 mm.
 4. At pause 2, seen from the front, find the 1 mm gap between the top of the narrow pillar left of the pen block and
    the bar above it (not the 3 mm gap at its bottom). Push the pen block up with a fingertip, slide a hex key into that
    gap lying flat, and let go.

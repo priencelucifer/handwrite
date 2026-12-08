@@ -142,8 +142,7 @@ pen block does that.
 **Once, in Handplot's Printer settings:**
 
 - **Pauses during printing → Pause 2: attach the pen:** 120 s, so there's time for the steps below.
-- **Pen heights → Pen-up height:** the writing height plus the key size plus 1 mm. For example, writing height 10 mm
-  and a 2 mm key: 13 mm. Once set, the springs hold the pen a little lower than where you clamped it, so the head has
+- **Pen heights → Pen lift:** the key size plus 1 mm. For example, 3 mm with a 2 mm key. Once set, the springs hold the pen a little lower than where you clamped it, so the head has
   to lift further before the tip clears the paper. With the usual 2 mm lift it would drag between strokes.
 
 **At pause 2** (the head waits at the writing height over the first letter):

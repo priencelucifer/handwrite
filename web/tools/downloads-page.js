@@ -55,9 +55,9 @@ function combo(printer, fil) {
           <li>Screw the knob into the front of the pen block, holding the block, not the pen. Slide pens in from the top.</li>
           <li>At pause 2, slide a hex key into the 1 mm gap above the pillar beside the pen block, clamp the pen touching the paper, then pull the key out.
             The key sets the pressure: ${fil === "pla" ? "1.5 mm about 50 g, 2 mm about 65 g, 2.5 mm about 85 g, 3 mm about 100 g" : "1.5 mm about 40 g, 2 mm about 50 g, 2.5 mm about 65 g, 3 mm about 80 g"}.</li>
-          <li>In Handplot's <b>Printer settings</b>: <b>Pause 2: attach the pen</b> 120 s, and <b>Pen-up height</b> = your writing height + the hex key's size + 2 mm.${a1 ? "" : `
+          <li>In Handplot's <b>Printer settings</b>: <b>Pause 2: attach the pen</b> 120 s, and <b>Pen lift</b> = the hex key's size + 2 mm (4 mm, the app's default, for a 2 mm key). Less and the springs keep the pen on the paper: it drags between strokes.${a1 ? "" : `
             The holder hangs about 20 mm below the print head's cover, so pick a writing height that keeps it clear of the paper.`}</li>
-          <li>The pen sits in a different place from Elli's Plotter, so run the <a href="/#calibrate">pen offset test</a> once.</li>`,
+          <li>${a1 ? "Its pen offset, X −8.5 · Y −32 mm, is the app's default. If you opened the app before, type it into <b>Printer settings → Pen offset</b>, or" : "The pen sits in a different place from the A1's, so"} run the <a href="/#calibrate">pen offset test</a> once.</li>`,
     readme: a1 ? REPO + "a1-two-part/README.md" : REPO + "kobra-2-neo/README.md#two-part-no-inserts-or-screws",
   };
 }
