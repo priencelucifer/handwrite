@@ -84,6 +84,46 @@ test("moved.js: a link can't plant settings through an old address", () => {
   assert.equal(runMoved({ host: "handplot.org", hash: "#moved=" + encodeURIComponent('{"hw.toured":"true"}'), referrer: "https://evil.example/" }).store.size, 0);
 });
 
+// one file out of a .3mf (a zip), from its central directory
+const unzip = (file, name) => {
+  const b = fs.readFileSync(file); let e = b.length - 22;
+  while (b.readUInt32LE(e) !== 0x06054b50) e--;
+  for (let i = 0, p = b.readUInt32LE(e + 16); i < b.readUInt16LE(e + 10); i++) {
+    const fl = b.readUInt16LE(p + 28), nm = b.toString("utf8", p + 46, p + 46 + fl), method = b.readUInt16LE(p + 10), size = b.readUInt32LE(p + 20), at = b.readUInt32LE(p + 42);
+    p += 46 + fl + b.readUInt16LE(p + 30) + b.readUInt16LE(p + 32);
+    if (nm !== name) continue;
+    const d = at + 30 + b.readUInt16LE(at + 26) + b.readUInt16LE(at + 28), raw = b.subarray(d, d + size);
+    return (method === 8 ? require("zlib").inflateRawSync(raw) : raw).toString("utf8");
+  }
+  throw new Error(`${name} is not in ${file}`);
+};
+
+test("every ready-to-print 3MF runs the A1's own start and end G-code and heats to its filament's temperatures (they go to real printers)", () => {
+  const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
+  const files = walk(path.join(WEB, "..", "pen-holder", "spring-version")).filter(f => f.endsWith(".3mf"));
+  assert.ok(files.length >= 4);
+  const RANGE = { PETG: [[230, 270], [60, 85]], PLA: [[190, 230], [45, 65]] };   // nozzle, textured plate (C)
+  for (const f of files) {
+    const n = path.basename(f), c = JSON.parse(unzip(f, "Metadata/project_settings.config")), fil = /PETG/.test(n) ? "PETG" : "PLA";
+    assert.equal(c.printer_settings_id, "Bambu Lab A1 0.4 nozzle", n);
+    assert.equal(c.print_settings_id, "0.20mm Standard @BBL A1", n);
+    assert.deepEqual([c.filament_type[0], c.filament_settings_id[0]], [fil, `Generic ${fil} @BBL A1`], n);
+    // Bambu Studio's A1 G-code (resources/profiles/BBL/machine/*template*.json), not a generic placeholder that heats to a fixed 205 C
+    assert.match(c.machine_start_gcode, /^;===== machine: A1 =/, `${n}: not the A1 start G-code`);
+    assert.match(c.machine_start_gcode, /M104 S\{nozzle_temperature_initial_layer\[initial_extruder\]\} ; prepare to print/, n);
+    assert.match(c.machine_end_gcode, /G392 S0 ;turn off nozzle clog detect/, `${n}: not the A1 end G-code`);
+    assert.ok(c.change_filament_gcode.length > 3000 && c.change_filament_gcode.includes("A1"), `${n}: not the A1 filament change G-code`);
+    const [[n0, n1], [b0, b1]] = RANGE[fil], nt = +c.nozzle_temperature[0], it = +c.nozzle_temperature_initial_layer[0], bt = +c.textured_plate_temp[0];
+    assert.ok(nt >= n0 && nt <= n1 && it >= n0 && it <= n1 && bt >= b0 && bt <= b1, `${n}: ${fil} at ${nt}/${it} C, bed ${bt} C`);
+    assert.equal(c.curr_bed_type, "Textured PEI Plate", n);
+    // the holder (alone or in one piece with its mount) gets no brim, which would weld the pen block: its own setting, else the plate's
+    const objs = [...unzip(f, "Metadata/model_settings.config").matchAll(/<object id="\d+">([\s\S]*?)<part /g)].map(([, b]) => [, b.match(/key="name" value="([^"]+)"/)[1], b]);
+    const holders = objs.filter(([, name]) => !/knob|backplate|two-part-mount/.test(name));
+    assert.ok(holders.length === 1, `${n}: ${holders.length} holders`);
+    for (const [, name, body] of holders) assert.equal((body.match(/key="brim_type" value="(\w+)"/) || [])[1] || c.brim_type, "no_brim", `${n}: ${name} has a brim`);
+  }
+});
+
 test("downloads.html: every file it offers is there, and is the current pen holder file (re-run tools/downloads-page.js after changing one)", () => {
   const html = read("downloads.html"), crypto = require("crypto");
   const links = [...html.matchAll(/(?:href|src)="\/(downloads\/[^"]+)"/g)].map(m => m[1]);

@@ -85,7 +85,8 @@ Print the one that matches your filament, because the springs are sized for it. 
 **Printing**
 
 The easy way: open the ready-to-print 3MF for your filament in Bambu Studio, pick your filament, and print it on the
-A1. Holder and knob print together: 2 h 7 min and about 44 g in PETG, 1 h 46 min and about 45 g in PLA. Nothing to
+A1. Holder and knob print together: 2 h 21 min and about 44 g in PETG, 1 h 59 min and about 45 g in PLA, with the A1's own
+start routine. Nothing to
 set: no supports, brim off on the holder, 5 walls on the knob.
 
 **No brim on the holder, ever.** On the first layer the pen block is only 1 mm from the frame, and a brim fills that
@@ -96,7 +97,7 @@ adhesion") to none.
 From the STLs:
 
 - The holder: as the STL lies, front face down, **no supports**, normal 0.20 mm profile. The sides under the plate are
-  45° wings, so nothing overhangs. About 38 g and 1 h 50 min in PETG, 39 g and 1 h 31 min in PLA (Bambu Studio's A1
+  45° wings, so nothing overhangs. About 38 g and 2 h 5 min in PETG, 39 g and 1 h 47 min in PLA (Bambu Studio's A1
   profiles, no warnings).
 - **No supports.** They would fill the 1 mm gaps round the pen block and weld it. Nothing needs them: the only flat
   overhang is the wall behind the pen block, a bridge held at both ends, with 3 mm of air under it so that if it sags
@@ -173,8 +174,8 @@ about the pen and its pressure are exactly as on the A1.
 Print the holder and the mount that match your filament.
 
 **Printing:** open the ready-to-print 3MF in Bambu Studio and print it on the A1: holder, mount and knob together,
-1 h 56 min and about 44 g in PETG, 1 h 35 min and about 43 g in PLA, no warnings. No supports, brim off on the holder
-(its pen block is 0.35 mm from the frame), 5 walls on the knob. The mount alone: 52 min (PETG) or 41 min (PLA), 16 g.
+2 h 8 min and about 44 g in PETG, 1 h 48 min and about 43 g in PLA, no warnings. No supports, brim off on the holder
+(its pen block is 0.35 mm from the frame), 5 walls on the knob. The mount alone: 1 h 2 min (PETG) or 50 min (PLA), 16 g.
 Everything in [../a1-two-part/README.md#printing](../a1-two-part/README.md#printing) applies.
 
 **Fitting:**

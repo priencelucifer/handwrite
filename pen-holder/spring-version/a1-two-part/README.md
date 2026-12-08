@@ -31,8 +31,8 @@ tires sooner under the springs' flexing while drawing.
 ## Printing
 
 Open the ready-to-print 3MF for your filament in Bambu Studio, pick your filament, and print. All three parts print
-together: 1 h 44 min and about 37.5 g in PETG, 1 h 24 min and about 36.5 g in PLA (Bambu Studio's A1 profiles, no
-warnings). Nothing to set: no supports, brim off on the holder, 5 walls on the knob.
+together: 1 h 55 min and about 37.5 g in PETG, 1 h 36 min and about 36.5 g in PLA, with the A1's own start routine
+(Bambu Studio's A1 profiles, no warnings). Nothing to set: no supports, brim off on the holder, 5 walls on the knob.
 
 - **No brim and no supports on the holder.** The pen block sits 0.35 mm from the frame, and a brim or support would
   weld it solid. The 3MF turns the brim off on the holder itself, so it stays off even if brim is turned on for the
@@ -41,8 +41,8 @@ warnings). Nothing to set: no supports, brim off on the holder, 5 walls on the k
 - Keep the slicer's elephant-foot compensation on (Bambu's default is fine): a squashed first layer is what could close
   the 0.35 mm gaps.
 - In the slicer preview, each spring shows two full lines on every layer.
-- From the STLs, separately: holder 61 min and 22 g (PETG) or 47 min and 21 g (PLA), backplate 26 min (PETG) or
-  22 min (PLA) and 9.6 g, knob 37 min and 6.3 g with 5 walls.
+- From the STLs, separately, each with the start routine: holder 1 h 13 min and 22 g (PETG) or 1 h 0 min and 21 g
+  (PLA), backplate 34 min (PETG) or 30 min (PLA) and 9.6 g, knob 46 min (PETG) or 35 min (PLA) and 6.3 g with 5 walls.
 
 After printing, push the pen block up and down with a finger. It should move freely, spring back, and not stick at
 the sides.
@@ -156,6 +156,12 @@ Not printed yet.
   its tooth). The only overhangs are the thread, the rib ends (0.5 mm), the
   tops of the backplate's grooves (7 mm bridges), the roof of the bump's channel and a 3 mm
   bridge in the latch tab. The jaw's underside and sides rise at 45°, so it needs no supports.
+- **The ready-to-print 3MFs**, sliced exactly as saved: every setting is Bambu Studio's own (A1 0.4 nozzle, 0.20 mm
+  Standard, Generic PETG or PLA, Textured PEI plate) apart from the holder's brim and the knob's walls, and the G-code
+  runs the A1's own start and end routines and heats to the filament's temperatures (PETG 255 °C, bed 80 °C; PLA
+  220 °C, bed 65 °C). Drawn at its real width, every printed line stays within 0.12 mm of its part's edge and no gap
+  is bridged on any layer; the knob gets its 5 walls. (Until 8 December 2026 the projects carried a generic start
+  G-code that held the nozzle at 205 °C, too cold for PETG. A test now stops that from being published again.)
 - **Layers:** the holder's back face falls halfway through a 0.2 mm layer, so the slicer puts it 0.1 mm one way or
   the other. That makes the bump 0.8 or 1.0 mm tall (still 0.4 mm or more clear of its channel's roof) and can take
   up to 0.07 mm of the dovetails' 0.15 mm play. Neither stops it working.

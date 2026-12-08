@@ -25,7 +25,7 @@ Print the one that matches your filament, because the springs are sized for it. 
 ## Printing
 
 Open the ready-to-print 3MF for your filament in Bambu Studio, pick your filament, and print. Part and knob print
-together: 2 h 16 min and about 50 g in PETG, 1 h 57 min and about 50 g in PLA (Bambu Studio's A1 profiles, no
+together: 2 h 31 min and about 50 g in PETG, 2 h 13 min and about 50 g in PLA (Bambu Studio's A1 profiles, no
 warnings). Nothing to set: no supports, brim off on the part, 5 walls on the knob.
 
 ![As it prints](a1-one-piece-as-printed.png)
