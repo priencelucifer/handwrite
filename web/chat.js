@@ -49,7 +49,7 @@
       <div class="hp-head"><h2 id="hpChatTitle">Ask about Handplot</h2><button type="button" class="hp-x" aria-label="Close">×</button></div>
       <div class="hp-log" aria-live="polite">
         <div class="hp-msg hp-bot">Hi! Ask me anything about Handplot: the app, printers, the pen holder, settings, saving…</div>
-        <p class="hp-note">Answers come from the guide, written by AI (Cloudflare Workers AI), and can be wrong: check the linked page. Don't type personal information.</p>
+        <p class="hp-note">Answers come from the guide and can be wrong: check the linked page. Don't type personal information.</p>
       </div>
       <form><label class="hp-sr" for="hpChatQ">Your question</label>
         <textarea id="hpChatQ" rows="1" maxlength="500" placeholder="How do I fit the pen holder?"></textarea>
