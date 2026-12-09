@@ -3,6 +3,7 @@
 const fs = require("fs"), path = require("path");
 const WEB = path.join(__dirname, "..");
 const SITE = "https://handplot.org/";
+const { stamped } = require("./stamp.js");
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 // slug: the page's address (printers -> /printers); its menu tile is marked as the current page
@@ -20,7 +21,7 @@ function page({ slug, title, desc, ld, note, heading, css, main, script }) {
   const jsStart = index.indexOf("// menu: the hamburger opens"), menuJs = index.slice(jsStart, index.indexOf("\n})();", jsStart) + 6);
   if (!menuCss.includes(".drawer {") || !menuHtml.includes('aria-current="page"') || !menuJs.includes('getElementById("menuBtn")'))
     throw new Error("index.html's menu changed: update page-shell.js");
-  return `<!doctype html>
+  return stamped(`<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -137,9 +138,10 @@ ${main}
 ${menuJs}
 ${script}
 </script>
+<script src="chat.js"></script>
 </body>
 </html>
-`;
+`);
 }
 
 module.exports = { page, esc, SITE, WEB };
