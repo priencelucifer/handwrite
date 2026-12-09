@@ -80,3 +80,10 @@ test("every page loads the helper, and the offline copy includes it", () => {
     assert.match(fs.readFileSync(path.join(ROOT, "web", f), "utf8"), /<script src="chat\.js\?v=\w{8}"><\/script>/, f);
   assert.match(fs.readFileSync(path.join(ROOT, "web", "tools", "package.py"), "utf8"), /"chat\.js"/);
 });
+
+test("answers end with the answer, not with \"check the guide for more\"", async () => {
+  const { trim } = await ask();
+  assert.equal(trim("No, there are no cloud saves. Everything stays in this browser. If you want to learn more, you can check the guide on handplot.org."), "No, there are no cloud saves. Everything stays in this browser.");
+  assert.equal(trim("I don't know that one. Ask in the Handplot Discord (discord.gg/knwsvtPMGE)."), "I don't know that one. Ask in the Handplot Discord (discord.gg/knwsvtPMGE).");
+  assert.equal(trim("Yes. Check the guide."), "Yes.");
+});
