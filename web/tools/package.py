@@ -6,7 +6,7 @@ from pathlib import Path
 WEB = Path(__file__).resolve().parents[1]
 RENAME = {"app.html": "Handwrite.html", "index.html": "Guide.html"}
 LINKS = {"/app": "Handwrite.html", "/printers": "printers.html", "/": "Guide.html"}  # the website links to its clean addresses
-FILES = ["app.html", "index.html", "guide-app.png", "app.js", "engine.js", "gcode.js", "weights.js", "styles.js", "printers.js", "printers.html", "README.txt", "moved.js", "chat.js", "favicon.svg", "apple-touch-icon.png"]
+FILES = ["app.html", "index.html", "guide-app.png", "app.js", "engine.js", "gcode.js", "weights.js", "styles.js", "printers.js", "printers.html", "README.txt", "moved.js", "chat.js", "sync.js", "favicon.svg", "apple-touch-icon.png"]
 
 out = WEB.parent / "dist" / "Handwrite-web.zip"
 out.parent.mkdir(exist_ok=True)

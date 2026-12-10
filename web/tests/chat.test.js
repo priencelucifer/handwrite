@@ -15,7 +15,8 @@ test("chat/knowledge.js is up to date with the pages, READMEs and facts (re-run 
 test("the search finds the part of the guide each question is about", async () => {
   const { search } = await ask();
   const cases = {
-    "does it support cloud saves?": /Accounts, saving and cloud saves/,
+    "does it support cloud saves?": /Accounts, saving, cloud saves and sync/,
+    "how do I sync my settings to my laptop": /sync/i,
     "how do I fit the pen holder on my A1": /A1 two-part pen holder: Fitting/,
     "how do I set the pen pressure": /setting the pressure/,
     "does it work with an Ender-3 V3?": /Ender-3 V3/,

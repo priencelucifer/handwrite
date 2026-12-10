@@ -6,13 +6,21 @@ G-code file that you run on the printer with a pen clamped in a pen holder next 
 handplot.org/app, the guide is at handplot.org, the supported printers are at handplot.org/printers and the pen
 holder files are at handplot.org/downloads. It is open source on GitHub (github.com/priencelucifer/handwrite).
 
-# Accounts, saving and cloud saves
+# Accounts, saving, cloud saves and sync
 
-There are no accounts and no sign-in, and there is no cloud save or sync. Everything runs in your own web browser:
-your text, settings, pens, drawings and word edits are saved automatically in that browser on that device (its local
-storage), so they are still there when you reload or come back. They don't move to another browser or computer, and
-clearing the browser's site data removes them. There is no settings export; on a new computer, set the printer and
-pen offset again. Saved G-code files are ordinary files in your downloads folder.
+There are no accounts and no sign-in. Your text, settings, pen offset, pens, drawings and word edits are saved
+automatically in your own web browser on that device (its local storage), so they are still there when you reload or
+come back. Clearing the browser's site data removes them. Saved G-code files are ordinary files in your downloads folder.
+
+Yes, settings can sync between devices, with no account or email, like Brave Sync. In the app, the "Sync between
+devices" card: press "Turn on sync" to get a sync code (26 letters and digits), then on the other computer or phone
+open handplot.org/app, type the code under "Have a code?" and press Join, or open the link from "Copy link" there.
+Settings, pen offset, pens, text, the drawing and word edits then stay the same on every device that joined: changes
+go up a few seconds after they're made and other devices pick them up when their app tab is opened or shown again.
+Everything is encrypted in the browser with the code before it is sent, so the server (Cloudflare) can't read it.
+Anyone with the code can see and change the synced settings, so keep it private. "Stop on this device" turns it off
+on one device (it keeps its copy); "Delete synced copy" removes it from the server and stops it on every device. If
+the code is lost, turn on sync again for a new one. Sync doesn't work in the offline copy.
 
 Your text is never uploaded: the handwriting is made on your own computer, so the app works offline once loaded.
 There is also an offline copy: download Handwrite-web.zip from the latest release on GitHub

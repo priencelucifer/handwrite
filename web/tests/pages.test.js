@@ -25,7 +25,7 @@ test("the home page links the list and gives the right count; the sitemap has th
 
 test("every page loads each script by its current version, so browsers can't keep running an old copy", () => {
   const { stamped, PAGE, PAGES } = require(path.join(WEB, "tools", "stamp.js")), html = fs.readFileSync(PAGE, "utf8");
-  assert.equal((html.match(/<script src="[\w-]+\.js\?v=\w{8}">/g) || []).length, 9);
+  assert.equal((html.match(/<script src="[\w-]+\.js\?v=\w{8}">/g) || []).length, 10);
   for (const p of PAGES) { const h = fs.readFileSync(p, "utf8"); assert.ok(h === stamped(h), `a script changed: run node web/tools/stamp.js (${path.basename(p)})`); }
 });
 
