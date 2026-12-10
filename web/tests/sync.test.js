@@ -165,3 +165,17 @@ test("the join QR code reads back as the link, at every size it makes", () => {
   assert.throws(() => S.qr("x".repeat(300)), /Too long/);
   assert.match(S.qrSvg(link), /^<svg [^>]*viewBox="0 0 41 41"/);
 });
+
+test("a synced copy no device has opened for 6 months is deleted; opening the app keeps it", async () => {
+  const { onRequest } = await endpoint(), env = { DB: d1() }, DAY = 86_400_000;
+  const call = (id, init = {}) => onRequest({ env, request: new Request("https://handplot.org/api/sync?id=" + id, init) }).then(r => r.status);
+  const put = (id, version) => call(id, { method: "PUT", body: JSON.stringify({ data: "QUJD", version }) });
+  const [used, idle, fresh] = ["a", "b", "c"].map(c => c.repeat(64));
+  for (const id of [used, idle]) assert.equal(await put(id, 0), 200);
+  env.DB.raw.prepare("UPDATE sync SET updated = ?").run(Date.now() - 179 * DAY);   // both nearly 6 months old
+  assert.equal(await call(used), 200);   // a device opens the app: marked as used
+  env.DB.raw.prepare("UPDATE sync SET updated = updated - ? ").run(2 * DAY);         // two more days pass
+  assert.equal(await put(fresh, 0), 200);   // any save tidies up
+  assert.equal(await call(used), 200);
+  assert.equal(await call(idle), 404);
+});

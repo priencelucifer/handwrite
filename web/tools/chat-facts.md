@@ -21,7 +21,9 @@ go up a few seconds after they're made and other devices pick them up when their
 Everything is encrypted in the browser with the code before it is sent, so the server (Cloudflare) can't read it.
 Anyone with the code can see and change the synced settings, so keep it private. "Stop on this device" turns it off
 on one device (it keeps its copy); "Delete synced copy" removes it from the server and stops it on every device. If
-the code is lost, turn on sync again for a new one. Sync doesn't work in the offline copy.
+the code is lost, turn on sync again for a new one. A synced copy that no device has opened for 6 months is deleted
+automatically (each device keeps its own copy). Nothing is stored for people who never turn sync on. Sync doesn't
+work in the offline copy.
 
 Your text is never uploaded: the handwriting is made on your own computer, so the app works offline once loaded.
 There is also an offline copy: download Handwrite-web.zip from the latest release on GitHub

@@ -270,7 +270,7 @@
   /** After a pull or join: show other devices' changes by loading the page again (the app reads storage on load). */
   function after(got, verb) {
     if (!got) return;   // nothing changed here
-    if (got && got.gone) { show(); return say("Sync was turned off on another device, and the synced copy deleted. This device keeps its own copy.", true); }
+    if (got && got.gone) { show(); return say("The synced copy is gone: deleted on another device, or no device opened it for 6 months. This device keeps its own copy; turn on sync again for a new code.", true); }
     if (got && got.applied) { location.reload(); return; }
     show(); say(verb + " " + time());
   }
