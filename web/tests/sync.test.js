@@ -116,3 +116,52 @@ test("the endpoint refuses bad ids, data, versions, origins and methods", async 
   assert.equal(await put({ data: "QUJD", version: 5 }), 409);   // stale
   assert.equal(await put({ data: "QUJD", version: 1 }), 200);
 });
+
+/** Reads a QR code back using the standard's own tables (not the encoder's code): format, mask, zigzag, blocks,
+ * Reed-Solomon syndromes and the byte-mode text. Throws if anything doesn't check out. */
+function readQr(m) {
+  const size = m.length, ver = (size - 17) / 4;
+  const ALIGN = [null, [], [6, 18], [6, 22], [6, 26], [6, 30], [6, 34], [6, 22, 38], [6, 24, 42], [6, 26, 46], [6, 28, 50]][ver];
+  const DATA = [0, 16, 28, 44, 64, 86, 108, 124, 154, 182, 216][ver], ECC = [0, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26][ver], NB = [0, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5][ver];
+  const FORMAT_M = ["101010000010010", "101000100100101", "101111001111100", "101101101001011", "100010111111001", "100000011001110", "100111110010111", "100101010100000"];
+  const fn = (x, y) => (x < 9 && y < 9) || (x >= size - 8 && y < 9) || (x < 9 && y >= size - 8) || x === 6 || y === 6
+    || (ver >= 7 && ((x >= size - 11 && y < 6) || (y >= size - 11 && x < 6)))
+    || ALIGN.some(ax => ALIGN.some(ay => !((ax === 6 && ay === 6) || (ax === 6 && ay === ALIGN.at(-1)) || (ax === ALIGN.at(-1) && ay === 6)) && Math.abs(x - ax) <= 2 && Math.abs(y - ay) <= 2));
+  // format: bits 14..0 around the top-left finder (row 8 left to right, then column 8 upwards), then the copy
+  const f1 = [[0, 8], [1, 8], [2, 8], [3, 8], [4, 8], [5, 8], [7, 8], [8, 8], [8, 7], [8, 5], [8, 4], [8, 3], [8, 2], [8, 1], [8, 0]].map(([x, y]) => m[y][x] ? 1 : 0).join("");
+  const f2 = [...Array(7)].map((_, i) => m[size - 1 - i][8] ? 1 : 0).concat([...Array(8)].map((_, i) => m[8][size - 8 + i] ? 1 : 0)).join("");
+  const mask = FORMAT_M.indexOf(f1);
+  assert.ok(mask >= 0, "format " + f1); assert.equal(f2, f1, "format copy");
+  assert.ok(m[size - 8][8], "dark module");
+  const MASK = [(x, y) => (x + y) % 2 === 0, (x, y) => y % 2 === 0, x => x % 3 === 0, (x, y) => (x + y) % 3 === 0, (x, y) => (Math.floor(y / 2) + Math.floor(x / 3)) % 2 === 0,
+    (x, y) => (x * y) % 2 + (x * y) % 3 === 0, (x, y) => ((x * y) % 2 + (x * y) % 3) % 2 === 0, (x, y) => ((x + y) % 2 + (x * y) % 3) % 2 === 0][mask];
+  const bits = [];
+  for (let col = size - 1, up = true; col > 0; col -= 2, up = !up) {
+    if (col === 6) col--;
+    for (let k = 0; k < size; k++) { const y = up ? size - 1 - k : k; for (const x of [col, col - 1]) if (!fn(x, y)) bits.push(m[y][x] !== MASK(x, y) ? 1 : 0); }
+  }
+  const words = []; for (let i = 0; i + 8 <= bits.length; i += 8) words.push(parseInt(bits.slice(i, i + 8).join(""), 2));
+  const total = DATA + ECC * NB; assert.ok(words.length >= total);
+  const short = NB - DATA % NB, sl = Math.floor(DATA / NB), blocks = [...Array(NB)].map(() => []);
+  let k = 0;
+  for (let i = 0; i <= sl; i++) for (let b = 0; b < NB; b++) if (i < sl || b >= short) blocks[b].push(words[k++]);
+  for (let i = 0; i < ECC; i++) for (let b = 0; b < NB; b++) blocks[b].push(words[k++]);
+  const EXP = [], LOG = []; for (let i = 0, x = 1; i < 255; i++) { EXP[i] = x; LOG[x] = i; x = (x << 1) ^ (x & 0x80 ? 0x11D : 0); }
+  const gmul = (a, b) => (a && b ? EXP[(LOG[a] + LOG[b]) % 255] : 0);
+  for (const blk of blocks) for (let i = 0; i < ECC; i++) assert.equal(blk.reduce((s, c) => gmul(s, EXP[i]) ^ c, 0), 0, "Reed-Solomon syndrome");
+  const data = blocks.flatMap(b => b.slice(0, b.length - ECC)).map(w => w.toString(2).padStart(8, "0")).join("");
+  assert.equal(data.slice(0, 4), "0100", "byte mode");
+  const cb = ver < 10 ? 8 : 16, len = parseInt(data.slice(4, 4 + cb), 2);
+  return Buffer.from([...Array(len)].map((_, i) => parseInt(data.slice(4 + cb + i * 8, 12 + cb + i * 8), 2))).toString("utf8");
+}
+
+test("the join QR code reads back as the link, at every size it makes", () => {
+  const link = "https://handplot.org/app#sync=" + S.newCode();
+  assert.equal(readQr(S.qr(link)), link);
+  for (const n of [1, 10, 14, 20, 26, 40, 60, 62, 84, 100, 122, 150, 180, 213]) {
+    const t = "x".repeat(n - 1) + "Z";
+    assert.equal(readQr(S.qr(t)), t, n + " bytes");
+  }
+  assert.throws(() => S.qr("x".repeat(300)), /Too long/);
+  assert.match(S.qrSvg(link), /^<svg [^>]*viewBox="0 0 41 41"/);
+});

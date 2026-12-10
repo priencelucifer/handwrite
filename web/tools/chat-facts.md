@@ -13,8 +13,9 @@ automatically in your own web browser on that device (its local storage), so the
 come back. Clearing the browser's site data removes them. Saved G-code files are ordinary files in your downloads folder.
 
 Yes, settings can sync between devices, with no account or email, like Brave Sync. In the app, the "Sync between
-devices" card: press "Turn on sync" to get a sync code (26 letters and digits), then on the other computer or phone
-open handplot.org/app, type the code under "Have a code?" and press Join, or open the link from "Copy link" there.
+devices" card: press "Turn on sync" to get a sync code (26 letters and digits), then on a phone scan the QR code shown
+under it with the camera and press Join, or on any other device open handplot.org/app, type the code under "Have a
+code?" and press Join, or open the link from "Copy link" there.
 Settings, pen offset, pens, text, the drawing and word edits then stay the same on every device that joined: changes
 go up a few seconds after they're made and other devices pick them up when their app tab is opened or shown again.
 Everything is encrypted in the browser with the code before it is sent, so the server (Cloudflare) can't read it.

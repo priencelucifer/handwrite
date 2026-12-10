@@ -714,8 +714,8 @@
           <button class="btn wide" id="syncJoin" type="button" style="margin-top:8px">Join</button>
         </div>
         <div id="syncOn" hidden>
-          <input type="text" id="syncCode" aria-label="Sync code" readonly spellcheck="false" style="font:500 13px var(--font-mono);text-align:center">
-          <p class="hint">On another device, open handplot.org/app, choose Join and type this code, or open the copied link there. Keep the code private: anyone with it can see and change your synced settings.</p>
+          <div id="syncQr" role="img" aria-label="QR code to join sync: scan it with a phone camera" style="width:168px;margin:0 auto 6px;padding:0;border-radius:var(--r-sm);overflow:hidden;line-height:0"></div><p class="hint" style="margin:0 0 10px;text-align:center">Scan with your phone's camera, then press Join there</p><input type="text" id="syncCode" aria-label="Sync code" readonly spellcheck="false" style="font:500 13px var(--font-mono);text-align:center">
+          <p class="hint">Or on another device open handplot.org/app, and type this code under Have a code?, or open the copied link there. Keep the code private: anyone with it can see and change your synced settings.</p>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
             <button class="btn small" id="syncCopy" type="button">Copy code</button>
             <button class="btn small" id="syncLink" type="button">Copy link</button>
@@ -818,7 +818,7 @@
 <script src="gcode.js?v=fdd18c68"></script>
 <script src="drawing.js?v=60d333dd"></script>
 <script src="app.js?v=c6a9e012"></script>
-<script src="sync.js?v=6c2393c7"></script>
+<script src="sync.js?v=fb18c36a"></script>
 <script src="chat.js?v=d73f8aea"></script>
 </body>
 </html>
