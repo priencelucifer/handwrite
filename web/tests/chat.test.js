@@ -94,17 +94,20 @@ test("/api/ask asks Gemini first with the whole site, tries the next Gemini mode
   try {
     globalThis.fetch = async (url, init) => {
       calls.push({ url, init, body: JSON.parse(init.body) });
-      if (calls.length === 1) return new Response("quota", { status: 429 });
+      if (url.includes("/gemini-4-hydrogen:")) return new Response("busy", { status: 503 });
       return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "hmm", thought: true }, { text: "Yes. Use the textured PEI plate." }] } }] }));
     };
     const env = { GEMINI_API_KEY: "k", AI: { run: async () => { throw new Error("should not be used"); } } };
     const r = await onRequestPost({ request: post({ question: "Textured or cool plate?", history: [{ role: "assistant", content: "Hi!" }] }), env });
     assert.equal(r.status, 200); assert.equal((await r.json()).answer, "Yes. Use the textured PEI plate.");
-    assert.equal(calls.length, 2); assert.notEqual(calls[0].url, calls[1].url);
+    assert.equal(calls.length, 2); assert.notEqual(calls[0].url, calls[1].url); const calls_url1 = calls[1].url;
     const b = calls[1].body;
     assert.equal(calls[1].init.headers["x-goog-api-key"], "k"); assert.ok(!calls[1].url.includes("k="));
     assert.ok(b.systemInstruction.parts[0].text.length > 100000, "the whole site goes in");
     assert.deepEqual(b.contents.map(c => c.role), ["model", "user"]);
+    calls.length = 0;   // the busy first model now rests: the next question starts at the second
+    await onRequestPost({ request: post({ question: "And for PETG?" }), env });
+    assert.equal(calls.length, 1); assert.equal(calls[0].url, calls_url1);
     globalThis.fetch = async () => { throw new Error("offline"); };
     const d = await onRequestPost({ request: post({ question: "Is Handplot free?" }), env: { GEMINI_API_KEY: "k", AI: { run: async () => ({ response: "from Workers AI" }) } } });
     assert.equal((await d.json()).answer, "from Workers AI");

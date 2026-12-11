@@ -52,7 +52,11 @@ export function trim(a) {
 
 // the whole site, once per Worker instance; the same text first in every request, so Google's implicit caching can reuse it
 const SITE = KNOWLEDGE.map(p => `## ${p.title} (${p.url})\n${p.text}`).join("\n\n");
-async function gemini(key, model, question, history) {
+// a model that says it's busy (503) or out of quota (429) is skipped for 5 minutes, so visitors don't each wait on it
+// shortcut: per Worker instance, like the rate limit below
+const resting = new Map();
+async function gemini(key, model, question, history, now = Date.now()) {
+  if (resting.get(model) > now) throw new Error("resting");
   const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": key },
     body: JSON.stringify({
@@ -60,7 +64,9 @@ async function gemini(key, model, question, history) {
       contents: [...history, { role: "user", content: question }].map(m => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] })),
       generationConfig: { maxOutputTokens: 4000 },   // thinking counts toward it; the prompt keeps answers short
     }),
+    signal: AbortSignal.timeout(25000),
   });
+  if (r.status === 503 || r.status === 429) resting.set(model, now + 300e3);
   if (!r.ok) throw new Error(`${r.status} ${(await r.text()).slice(0, 200)}`);
   const parts = (await r.json())?.candidates?.[0]?.content?.parts || [];
   return parts.filter(p => !p.thought && typeof p.text === "string").map(p => p.text).join("").trim();
