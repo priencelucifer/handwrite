@@ -50,17 +50,18 @@ export function trim(a) {
   return parts.join(" ").trim();
 }
 
-// the whole site, once per Worker instance; the same text first in every request, so Google's implicit caching can reuse it
-const SITE = KNOWLEDGE.map(p => `## ${p.title} (${p.url})\n${p.text}`).join("\n\n");
+// Gemini reads the 20 best-matching sections (about 6k tokens, not the whole 30k-token site): faster and lighter on the free quota
+const GEMINI_PIECES = 20, GEMINI_CONTEXT = 24000;
+const pieces = q => { const out = []; let size = 0; for (const p of search(q, GEMINI_PIECES)) { if (size + p.text.length > GEMINI_CONTEXT) break; out.push(p); size += p.text.length; } return out; };
 // a model that says it's busy (503) or out of quota (429) is skipped for 5 minutes, so visitors don't each wait on it
 // shortcut: per Worker instance, like the rate limit below
 const resting = new Map();
-async function gemini(key, model, question, history, now = Date.now()) {
+async function gemini(key, model, site, question, history, now = Date.now()) {
   if (resting.get(model) > now) throw new Error("resting");
   const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": key },
     body: JSON.stringify({
-      systemInstruction: { parts: [{ text: `${SYSTEM}\n\nSITE TEXT:\n${SITE}` }] },
+      systemInstruction: { parts: [{ text: `${SYSTEM}\n\nSITE TEXT (the sections that match the question):\n${site}` }] },
       contents: [...history, { role: "user", content: question }].map(m => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] })),
       generationConfig: { maxOutputTokens: 4000 },   // thinking counts toward it; the prompt keeps answers short
     }),
@@ -105,9 +106,10 @@ export async function onRequestPost({ request, env }) {
   const messages = [{ role: "system", content: `${SYSTEM}\n\nSITE TEXT (the parts that match the question):\n${extracts}` }, ...history, { role: "user", content: question }];
 
   const sources = () => { const out = [], urls = new Set(); for (const p of used.slice(0, 4)) if (!urls.has(p.url)) { urls.add(p.url); out.push({ title: p.title, url: p.url }); } return out.slice(0, 3); };
+  const site = env.GEMINI_API_KEY && pieces(prev + " " + question).map(p => `## ${p.title} (${p.url})\n${p.text}`).join("\n\n");
   if (env.GEMINI_API_KEY) for (const model of GEMINI) {
     try {
-      const answer = trim(await gemini(env.GEMINI_API_KEY, model, question, history));
+      const answer = trim(await gemini(env.GEMINI_API_KEY, model, site, question, history));
       if (answer) return json({ answer, sources: sources(), model });
     } catch (e) { console.log(`${model}: ${e && e.message}`); }
   }

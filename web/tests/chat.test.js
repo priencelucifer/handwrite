@@ -89,7 +89,7 @@ test("answers end with the answer, not with \"check the guide for more\"", async
   assert.equal(trim("Yes. Check the guide."), "Yes.");
 });
 
-test("/api/ask asks Gemini first with the whole site, tries the next Gemini model, then falls back to Workers AI", async () => {
+test("/api/ask asks Gemini first with the best-matching sections, tries the next Gemini model, then falls back to Workers AI", async () => {
   const { onRequestPost } = await ask(), real = globalThis.fetch, calls = [];
   try {
     globalThis.fetch = async (url, init) => {
@@ -103,7 +103,8 @@ test("/api/ask asks Gemini first with the whole site, tries the next Gemini mode
     assert.equal(calls.length, 2); assert.notEqual(calls[0].url, calls[1].url); const calls_url1 = calls[1].url;
     const b = calls[1].body;
     assert.equal(calls[1].init.headers["x-goog-api-key"], "k"); assert.ok(!calls[1].url.includes("k="));
-    assert.ok(b.systemInstruction.parts[0].text.length > 100000, "the whole site goes in");
+    const sys = b.systemInstruction.parts[0].text;
+    assert.ok(sys.length > 8000 && sys.length < 30000, "the best-matching sections go in, not the whole site"); assert.match(sys, /plate/i);
     assert.deepEqual(b.contents.map(c => c.role), ["model", "user"]);
     calls.length = 0;   // the busy first model now rests: the next question starts at the second
     await onRequestPost({ request: post({ question: "And for PETG?" }), env });
