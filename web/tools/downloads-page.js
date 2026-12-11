@@ -191,7 +191,7 @@ ${sections}
     <div class="cta"><a class="btn primary lg" href="/app">Open the app</a> <a class="btn lg" href="/#holder">About pen holders</a></div>
   </div>`,
   script: `// 3D view: the assembled STL drawn with WebGL, turned by dragging. The picture stays if WebGL or the model fails.
-// "Show how it goes together" plays the fitting steps: parts 0 holder, 1 backplate or mount, 2 knob (its own STL), 3 a pen made here
+// "Show how it goes together" plays the fitting steps: parts 0 holder, 1 backplate or mount, 2 knob (its own STL), 3 a pen and 4 a hex key made here
 const view = fig => {
   if (!fig || fig.dataset.on) return; fig.dataset.on = 1;
   const cv = fig.querySelector("canvas"), gl = cv.getContext("webgl", { antialias: true });
@@ -217,23 +217,32 @@ const view = fig => {
       tri([x0, body, z0, x1, top, z1, x1, body, z1], 3); tri([x0, body, z0, x0, top, z0, x1, top, z1], 3);
       tri([0, top, 0, x1, top, z1, x0, top, z0], 3); tri([0, tip, 0, x0, body, z0, x1, body, z1], 3);
     }
+    // hex key, 2 mm across flats: an L, its long arm along z (tip at 0, lying flat in the gap), the short arm bent down at the front
+    const hexArm = (a, b, k) => { // a, b: the arm's two ends, along z or along y
+      const along = a[2] !== b[2] ? 2 : 1, u = along === 2 ? 1 : 2, H = 1 / Math.cos(Math.PI / 6); // corner radius for 2 mm flats
+      const pt = (e, i) => { const q = e.slice(), t = Math.PI / 6 + i * Math.PI / 3; q[0] += H * Math.cos(t); q[u] += H * Math.sin(t); return q; };
+      for (let i = 0; i < 6; i++) { const a0 = pt(a, i), a1 = pt(a, i + 1), b0 = pt(b, i), b1 = pt(b, i + 1);
+        tri([...a0, ...b0, ...b1], k); tri([...a0, ...b1, ...a1], k); tri([...a, ...a1, ...a0], k); tri([...b, ...b0, ...b1], k); }
+    };
+    hexArm([0, 0, 0], [0, 0, -40], 4); hexArm([0, 1, -40], [0, -16, -40], 4);
     // where they end up (mm, x sideways, y up, z back): the thread's axis is the pen block's, the pen sits in the 90° V
     // 17.8 mm behind the holder's front face, and the tightened knob's tip touches the pen
-    const AX = [0.24, -23.5], PEN = [AX[0], 0, -14.9], KNOB = [AX[0], AX[1], PEN[2] - R];
+    // the key's gap: 1 mm high above the pillar left of the pen block (seen from the front), 7.5 wide, open at the front, 16 deep
+    const AX = [0.24, -23.5], PEN = [AX[0], 0, -14.9], KNOB = [AX[0], AX[1], PEN[2] - R], KEY = [17.24, -16.5, -21.5]; // resting on the pillar (the block, lifted by it, isn't moved here)
     const n = prt.length / 3, P = new Float32Array(pos);
     const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
-    for (let i = 0; i < P.length; i += 3) { const k = prt[i / 3], o = k === 2 ? KNOB : k === 3 ? PEN : [0, 0, 0];
+    for (let i = 0; i < P.length; i += 3) { const k = prt[i / 3]; if (k === 4) continue; const o = k === 2 ? KNOB : k === 3 ? PEN : [0, 0, 0];
       for (let j = 0; j < 3; j++) { lo[j] = Math.min(lo[j], P[i + j] + o[j]); hi[j] = Math.max(hi[j], P[i + j] + o[j]); } }
     const mid = lo.map((x, k) => (x + hi[k]) / 2), rad = Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2;
     const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
     const pg = gl.createProgram();
-    gl.attachShader(pg, sh(gl.VERTEX_SHADER, "attribute vec3 p, n; attribute float k; uniform mat3 r; uniform vec3 c; uniform vec2 s; uniform float d, spin; uniform vec4 at[4]; varying vec3 vn; varying float vk;" +
-      "void main() { int i = int(k + 0.5); vec4 o = at[0]; if (i == 1) o = at[1]; if (i == 2) o = at[2]; if (i == 3) o = at[3];" +
+    gl.attachShader(pg, sh(gl.VERTEX_SHADER, "attribute vec3 p, n; attribute float k; uniform mat3 r; uniform vec3 c; uniform vec2 s; uniform float d, spin; uniform vec4 at[5]; varying vec3 vn; varying float vk;" +
+      "void main() { int i = int(k + 0.5); vec4 o = at[0]; if (i == 1) o = at[1]; if (i == 2) o = at[2]; if (i == 3) o = at[3]; if (i == 4) o = at[4];" +
       " vec3 pp = p, nn = n; if (i == 2) { float cs = cos(spin), sn = sin(spin); pp.xy = vec2(cs * p.x - sn * p.y, sn * p.x + cs * p.y); nn.xy = vec2(cs * n.x - sn * n.y, sn * n.x + cs * n.y); }" +
       " vec3 q = r * (pp + o.xyz - c); vn = r * nn; vk = k; gl_Position = o.w > 0.5 ? vec4(q.x * s.x, q.y * s.y, -q.z * d, 1.0) : vec4(0.0, 0.0, 2.0, 1.0); }"));
     gl.attachShader(pg, sh(gl.FRAGMENT_SHADER, "precision mediump float; varying vec3 vn; varying float vk;" +
       "void main() { vec3 n = normalize(vn); float l = 0.3 + 0.55 * abs(dot(n, normalize(vec3(-0.35, 0.45, 1.0)))) + 0.15 * max(n.y, 0.0);" +
-      " vec3 col = vk < 0.5 ? vec3(0.70, 0.72, 0.75) : vk < 1.5 ? vec3(0.42, 0.47, 0.55) : vk < 2.5 ? vec3(0.85, 0.60, 0.25) : vec3(0.25, 0.42, 0.78);" +
+      " vec3 col = vk < 0.5 ? vec3(0.70, 0.72, 0.75) : vk < 1.5 ? vec3(0.42, 0.47, 0.55) : vk < 2.5 ? vec3(0.85, 0.60, 0.25) : vk < 3.5 ? vec3(0.25, 0.42, 0.78) : vec3(0.16, 0.16, 0.18);" +
       " gl_FragColor = vec4(col * l, 1.0); }"));
     gl.linkProgram(pg);
     if (!gl.getProgramParameter(pg, gl.LINK_STATUS)) return;
@@ -250,16 +259,19 @@ const view = fig => {
     const STEPS = [[2.5, fig.dataset.step1], [3.5, "2. Slide the holder straight up into its two grooves. It clicks: push on until it stops."],
       [3, "3. Screw the knob into the front of the pen block, holding the block, until its tip just shows inside."],
       [3, "4. Slide the pen in from the top, down through the block and the jaw below it."],
-      [3.5, "5. Push the block up, slide a hex key into the 1 mm gap above the pillar beside it, and with the pen on the paper turn the knob finger-tight. Pull the key out: the springs now press the pen down."]];
+      [3, "5. At pause 2, push the pen block up and slide a hex key, lying flat, into the 1 mm gap above the pillar beside it. Let go: the block rests on the key."],
+      [3, "6. With the pen touching the paper, hold the block and turn the knob finger-tight."],
+      [2.5, "7. Pull the key out. The springs now press the pen onto the paper: a bigger key, more pressure."]];
     const END = STEPS.reduce((a, [s]) => a + s, 0);
     const scene = t => {
-      if (t < 0) return { at: [[0, 0, 0, 1], [0, 0, 0, 1], [0, 0, 0, 0], [0, 0, 0, 0]], spin: 0, step: -1 };
+      if (t < 0) return { at: [[0, 0, 0, 1], [0, 0, 0, 1], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]], spin: 0, step: -1 };
       let step = 0, t0 = 0; while (step < STEPS.length - 1 && t >= t0 + STEPS[step][0]) t0 += STEPS[step++][0];
       const e = i => { let a = 0; for (let j = 0; j < i; j++) a += STEPS[j][0]; const u = Math.min(1, Math.max(0, (t - a - 0.3) / (STEPS[i][0] - 0.8))); return u * u * (3 - 2 * u); };
-      const knobIn = -32 * (1 - e(2)) - 5 * (1 - e(4)); // mm short of tight: 5 at step 3's end, where its tip just shows
+      const knobIn = -32 * (1 - e(2)) - 5 * (1 - e(5)); // mm short of tight: 5 at step 3's end, where its tip just shows
       return { step, spin: knobIn / 2 * 2 * Math.PI, // M16 thread: 2 mm a turn
         at: [[0, -75 * (1 - e(1)), 0, t >= STEPS[0][0] ? 1 : 0], [0, 0, -45 * (1 - e(0)), 1],
-          [KNOB[0], KNOB[1], KNOB[2] + knobIn, step >= 2 ? 1 : 0], [PEN[0], PEN[1] + 100 * (1 - e(3)), PEN[2], step >= 3 ? 1 : 0]] };
+          [KNOB[0], KNOB[1], KNOB[2] + knobIn, step >= 2 ? 1 : 0], [PEN[0], PEN[1] + 100 * (1 - e(3)), PEN[2], step >= 3 ? 1 : 0],
+          [KEY[0], KEY[1], KEY[2] - 45 * (1 - e(4)) - 45 * e(6), step >= 4 && e(6) < 1 ? 1 : 0]] };
     };
     let time = -1, start = 0, said = -2;
     const home = [2.6, 0.35, 1.25]; let [yaw, pitch, zoom] = home, queued = false;
