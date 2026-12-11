@@ -93,10 +93,11 @@ for (const [id, c] of combos) assemble([[c.model[0], [0.24, -23.5, -33.5]], [c.m
 
 const sections = combos.map(([id, c, [p, f]]) => {
   const pic = c.picture && (() => { const [w, h] = pngSize(path.join(PICS, c.picture));
-    return `      <figure class="view" data-src="/downloads/models/${id}.stl">
+    return `      <figure class="view" data-src="/downloads/models/${id}.stl" data-step1="${esc(p === "a1" ? "1. Clip the backplate onto the A1's print head, like any A1 backplate." : "1. Slide the mount onto the Kobra 2 Neo's print head from the front until it stops.")}">
         <img src="/downloads/pictures/${c.picture}" width="${w}" height="${h}" alt="${esc(PICTURES[c.picture][1])}" loading="lazy">
         <canvas hidden tabindex="0" role="img" aria-label="${esc(PICTURES[c.picture][1])}, in 3D: drag or use the arrow keys to turn it, scroll, pinch or + and − to zoom"></canvas>
         <figcaption hidden>Drag to turn it · scroll or pinch to zoom · double-click to reset</figcaption>
+        <div class="how" hidden><button type="button" class="btn">▶ Show how it goes together</button><p aria-live="polite"></p></div>
       </figure>`; })();
   const files = c.files && c.files.map(n => { const ext = path.extname(n), [k, use] = KIND[ext], size = fs.statSync(path.join(OUT, n)).size;
     return `          <li><a href="/downloads/pen-holders/${n}" download><span class="k">${k}</span><b>${esc(FILES[n][1])}</b><small>${esc(use)} · ${kb(size)}</small></a></li>`; }).join("\n");
@@ -156,6 +157,9 @@ const html = page({ slug: "downloads", title, desc, ld, heading: "downloads",
   .view canvas:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   .view canvas[hidden], .view figcaption[hidden] { display: none; }
   .view figcaption { margin: 8px 0 0; font-size: 13px; color: var(--text-3); }
+  .view .how { max-width: 640px; margin: 10px 0 0; }
+  .view .how[hidden] { display: none; }
+  .view .how p { margin: 8px 0 0; min-height: 3em; }
   .combo img { display: block; width: auto; max-width: 100%; height: auto; max-height: 360px; border-radius: var(--r-md); background: #2e3440; }
   .combo p { max-width: 68ch; }
   .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 8px 40px; }
@@ -186,49 +190,93 @@ ${select("filament", "Filament", FILAMENTS)}
 ${sections}
     <div class="cta"><a class="btn primary lg" href="/app">Open the app</a> <a class="btn lg" href="/#holder">About pen holders</a></div>
   </div>`,
-  script: `// 3D view: the assembled STL drawn with WebGL, turned by dragging. The picture stays if WebGL or the model fails
+  script: `// 3D view: the assembled STL drawn with WebGL, turned by dragging. The picture stays if WebGL or the model fails.
+// "Show how it goes together" plays the fitting steps: parts 0 holder, 1 backplate or mount, 2 knob (its own STL), 3 a pen made here
 const view = fig => {
   if (!fig || fig.dataset.on) return; fig.dataset.on = 1;
   const cv = fig.querySelector("canvas"), gl = cv.getContext("webgl", { antialias: true });
   if (!gl) return;
-  fetch(fig.dataset.src).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).then(buf => {
-    const dv = new DataView(buf), n = dv.getUint32(80, true), pos = new Float32Array(n * 9), nor = new Float32Array(n * 9), prt = new Float32Array(n * 3);
-    const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
-    for (let t = 0; t < n; t++) {
-      const i = 84 + 50 * t, v = [];
-      for (let k = 0; k < 9; k++) { const x = dv.getFloat32(i + 12 + 4 * k, true); v.push(x); pos[t * 9 + k] = x; lo[k % 3] = Math.min(lo[k % 3], x); hi[k % 3] = Math.max(hi[k % 3], x); }
+  const get = u => fetch(u).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status));
+  Promise.all([get(fig.dataset.src), get("/downloads/pen-holders/knob-long.stl")]).then(([buf, kbuf]) => {
+    const pos = [], nor = [], prt = [];
+    const tri = (v, k) => { // v: 9 numbers
       const a = [v[3] - v[0], v[4] - v[1], v[5] - v[2]], b = [v[6] - v[0], v[7] - v[1], v[8] - v[2]];
       const c = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], l = Math.hypot(...c) || 1;
-      for (let k = 0; k < 9; k++) nor[t * 9 + k] = c[k % 3] / l;
-      prt.fill(dv.getUint16(i + 48, true), t * 3, t * 3 + 3);
+      for (let j = 0; j < 9; j++) { pos.push(v[j]); nor.push(c[j % 3] / l); }
+      prt.push(k, k, k);
+    };
+    const stl = (b, f) => { const dv = new DataView(b), n = dv.getUint32(80, true);
+      for (let t = 0; t < n; t++) { const i = 84 + 50 * t, v = []; for (let j = 0; j < 9; j++) v.push(dv.getFloat32(i + 12 + 4 * j, true)); f(v, dv.getUint16(i + 48, true)); } };
+    stl(buf, tri);
+    // the knob is printed head down on its axis (50, 0): kept relative to its tip, so it can turn about its own axis
+    stl(kbuf, v => tri(v.map((x, j) => j % 3 === 0 ? x - 50 : j % 3 === 2 ? x - 34.53 : x), 2));
+    // pen: a 10 mm barrel with a cone tip, along y, centred on its own axis
+    const R = 5, top = 55, body = -50, tip = -58, N = 24;
+    for (let i = 0; i < N; i++) {
+      const a0 = 2 * Math.PI * i / N, a1 = 2 * Math.PI * (i + 1) / N, x0 = R * Math.cos(a0), z0 = R * Math.sin(a0), x1 = R * Math.cos(a1), z1 = R * Math.sin(a1);
+      tri([x0, body, z0, x1, top, z1, x1, body, z1], 3); tri([x0, body, z0, x0, top, z0, x1, top, z1], 3);
+      tri([0, top, 0, x1, top, z1, x0, top, z0], 3); tri([0, tip, 0, x0, body, z0, x1, body, z1], 3);
     }
+    // where they end up (mm, x sideways, y up, z back): the thread's axis is the pen block's, the pen sits in the 90° V
+    // 17.8 mm behind the holder's front face, and the tightened knob's tip touches the pen
+    const AX = [0.24, -23.5], PEN = [AX[0], 0, -14.9], KNOB = [AX[0], AX[1], PEN[2] - R];
+    const n = prt.length / 3, P = new Float32Array(pos);
+    const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+    for (let i = 0; i < P.length; i += 3) { const k = prt[i / 3], o = k === 2 ? KNOB : k === 3 ? PEN : [0, 0, 0];
+      for (let j = 0; j < 3; j++) { lo[j] = Math.min(lo[j], P[i + j] + o[j]); hi[j] = Math.max(hi[j], P[i + j] + o[j]); } }
     const mid = lo.map((x, k) => (x + hi[k]) / 2), rad = Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2;
     const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
     const pg = gl.createProgram();
-    gl.attachShader(pg, sh(gl.VERTEX_SHADER, "attribute vec3 p, n; attribute float k; uniform mat3 r; uniform vec3 c; uniform vec2 s; uniform float d; varying vec3 vn; varying float vk;" +
-      "void main() { vec3 q = r * (p - c); vn = r * n; vk = k; gl_Position = vec4(q.x * s.x, q.y * s.y, -q.z * d, 1.0); }"));
+    gl.attachShader(pg, sh(gl.VERTEX_SHADER, "attribute vec3 p, n; attribute float k; uniform mat3 r; uniform vec3 c; uniform vec2 s; uniform float d, spin; uniform vec4 at[4]; varying vec3 vn; varying float vk;" +
+      "void main() { int i = int(k + 0.5); vec4 o = at[0]; if (i == 1) o = at[1]; if (i == 2) o = at[2]; if (i == 3) o = at[3];" +
+      " vec3 pp = p, nn = n; if (i == 2) { float cs = cos(spin), sn = sin(spin); pp.xy = vec2(cs * p.x - sn * p.y, sn * p.x + cs * p.y); nn.xy = vec2(cs * n.x - sn * n.y, sn * n.x + cs * n.y); }" +
+      " vec3 q = r * (pp + o.xyz - c); vn = r * nn; vk = k; gl_Position = o.w > 0.5 ? vec4(q.x * s.x, q.y * s.y, -q.z * d, 1.0) : vec4(0.0, 0.0, 2.0, 1.0); }"));
     gl.attachShader(pg, sh(gl.FRAGMENT_SHADER, "precision mediump float; varying vec3 vn; varying float vk;" +
       "void main() { vec3 n = normalize(vn); float l = 0.3 + 0.55 * abs(dot(n, normalize(vec3(-0.35, 0.45, 1.0)))) + 0.15 * max(n.y, 0.0);" +
-      "gl_FragColor = vec4(mix(vec3(0.70, 0.72, 0.75), vec3(0.42, 0.47, 0.55), vk) * l, 1.0); }"));
+      " vec3 col = vk < 0.5 ? vec3(0.70, 0.72, 0.75) : vk < 1.5 ? vec3(0.42, 0.47, 0.55) : vk < 2.5 ? vec3(0.85, 0.60, 0.25) : vec3(0.25, 0.42, 0.78);" +
+      " gl_FragColor = vec4(col * l, 1.0); }"));
     gl.linkProgram(pg);
     if (!gl.getProgramParameter(pg, gl.LINK_STATUS)) return;
     gl.useProgram(pg);
-    for (const [name, data, size] of [["p", pos, 3], ["n", nor, 3], ["k", prt, 1]]) {
+    for (const [name, data, size] of [["p", P, 3], ["n", new Float32Array(nor), 3], ["k", new Float32Array(prt), 1]]) {
       gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
       const a = gl.getAttribLocation(pg, name); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, size, gl.FLOAT, false, 0, 0);
     }
     gl.uniform3fv(gl.getUniformLocation(pg, "c"), mid); gl.uniform1f(gl.getUniformLocation(pg, "d"), 1 / (rad * 1.8));
     gl.enable(gl.DEPTH_TEST); gl.clearColor(0.18, 0.2, 0.25, 1);
+
+    // the fitting steps: [seconds, caption]; the scene at time t of the animation (-1: holder and backplate only, as printed)
+    const how = fig.querySelector(".how"), play = how.querySelector("button"), say = how.querySelector("p");
+    const STEPS = [[2.5, fig.dataset.step1], [3.5, "2. Slide the holder straight up into its two grooves. It clicks: push on until it stops."],
+      [3, "3. Screw the knob into the front of the pen block, holding the block, until its tip just shows inside."],
+      [3, "4. Slide the pen in from the top, down through the block and the jaw below it."],
+      [3.5, "5. Push the block up, slide a hex key into the 1 mm gap above the pillar beside it, and with the pen on the paper turn the knob finger-tight. Pull the key out: the springs now press the pen down."]];
+    const END = STEPS.reduce((a, [s]) => a + s, 0);
+    const scene = t => {
+      if (t < 0) return { at: [[0, 0, 0, 1], [0, 0, 0, 1], [0, 0, 0, 0], [0, 0, 0, 0]], spin: 0, step: -1 };
+      let step = 0, t0 = 0; while (step < STEPS.length - 1 && t >= t0 + STEPS[step][0]) t0 += STEPS[step++][0];
+      const e = i => { let a = 0; for (let j = 0; j < i; j++) a += STEPS[j][0]; const u = Math.min(1, Math.max(0, (t - a - 0.3) / (STEPS[i][0] - 0.8))); return u * u * (3 - 2 * u); };
+      const knobIn = -32 * (1 - e(2)) - 5 * (1 - e(4)); // mm short of tight: 5 at step 3's end, where its tip just shows
+      return { step, spin: knobIn / 2 * 2 * Math.PI, // M16 thread: 2 mm a turn
+        at: [[0, -75 * (1 - e(1)), 0, t >= STEPS[0][0] ? 1 : 0], [0, 0, -45 * (1 - e(0)), 1],
+          [KNOB[0], KNOB[1], KNOB[2] + knobIn, step >= 2 ? 1 : 0], [PEN[0], PEN[1] + 100 * (1 - e(3)), PEN[2], step >= 3 ? 1 : 0]] };
+    };
+    let time = -1, start = 0, said = -2;
     const home = [2.6, 0.35, 1.25]; let [yaw, pitch, zoom] = home, queued = false;
-    const draw = () => { queued = false;
+    const draw = now => { queued = false;
+      if (start) { time = (now - start) / 1000; if (time >= END) { time = END; start = 0; play.textContent = "↺ Play again"; } else redraw(); }
+      const S = scene(time);
+      if (S.step !== said) { said = S.step; say.textContent = S.step < 0 ? "" : STEPS[S.step][1]; }
       const w = cv.width = Math.round(cv.clientWidth * devicePixelRatio), h = cv.height = Math.round(cv.clientHeight * devicePixelRatio);
       gl.viewport(0, 0, w, h); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), f = zoom / (rad * 1.1);
       gl.uniformMatrix3fv(gl.getUniformLocation(pg, "r"), false, [cy, sp * sy, -cp * sy, 0, cp, sp, sy, -sp * cy, cp * cy]);
       gl.uniform2f(gl.getUniformLocation(pg, "s"), f * Math.min(1, h / w), f * Math.min(1, w / h));
+      gl.uniform4fv(gl.getUniformLocation(pg, "at"), S.at.flat()); gl.uniform1f(gl.getUniformLocation(pg, "spin"), S.spin);
       gl.drawArrays(gl.TRIANGLES, 0, n * 3);
     };
     const redraw = () => { if (!queued) { queued = true; requestAnimationFrame(draw); } };
+    play.addEventListener("click", () => { start = performance.now(); play.textContent = "Playing…"; redraw(); });
     const turn = (dx, dy) => { yaw += dx; pitch = Math.max(-1.5, Math.min(1.5, pitch + dy)); redraw(); };
     const zoomBy = k => { zoom = Math.max(0.6, Math.min(5, zoom * k)); redraw(); };
     const ptrs = new Map(); let span = 0;
@@ -244,7 +292,7 @@ const view = fig => {
     cv.addEventListener("keydown", e => { const k = { ArrowLeft: [-0.15, 0], ArrowRight: [0.15, 0], ArrowUp: [0, -0.15], ArrowDown: [0, 0.15] }[e.key];
       if (k) turn(...k); else if (e.key === "+" || e.key === "=") zoomBy(1.15); else if (e.key === "-") zoomBy(1 / 1.15); else return; e.preventDefault(); });
     new ResizeObserver(redraw).observe(cv);
-    fig.querySelector("img").hidden = true; cv.hidden = false; fig.querySelector("figcaption").hidden = false; redraw();
+    fig.querySelector("img").hidden = true; cv.hidden = false; fig.querySelector("figcaption").hidden = false; how.hidden = false; redraw();
   }).catch(() => {});
 };
 // choose a pen holder: shows the one matching the two menus, and keeps the choice in the address (#kobra-2-neo-pla)
