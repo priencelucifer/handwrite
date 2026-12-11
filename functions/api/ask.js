@@ -4,7 +4,8 @@
 // Workers AI (binding AI) answers from the pieces that match the question. Free Gemini: Google may use the questions to improve its products.
 import KNOWLEDGE from "../../chat/knowledge.js";
 
-const GEMINI = ["gemini-3.8-flash", "gemini-3.5-flash-lite"];   // free tier; each model has its own daily quota
+// free tier, each with its own quota (Dec 2026): the first three 20 questions a day, the Flash-Lites 500 a day
+const GEMINI = ["gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"];
 const MODELS = ["@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/meta/llama-3.1-8b-instruct-fast"];   // second if the first fails
 const ORIGINS = /^https:\/\/(www\.)?handplot\.org$|^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;   // and the site's own address (previews)
 const MAX_Q = 500, MAX_TURNS = 6, PER_HOUR = 30, CONTEXT = 7000;
@@ -101,7 +102,7 @@ export async function onRequestPost({ request, env }) {
   if (env.GEMINI_API_KEY) for (const model of GEMINI) {
     try {
       const answer = trim(await gemini(env.GEMINI_API_KEY, model, question, history));
-      if (answer) return json({ answer, sources: sources() });
+      if (answer) return json({ answer, sources: sources(), model });
     } catch (e) { console.log(`${model}: ${e && e.message}`); }
   }
   for (const model of MODELS) {
@@ -109,7 +110,7 @@ export async function onRequestPost({ request, env }) {
       const r = await env.AI.run(model, { messages, max_tokens: 450, temperature: 0.2 });
       const answer = trim(String(r?.response || ""));
       if (!answer) continue;
-      return json({ answer, sources: sources() });
+      return json({ answer, sources: sources(), model });
     } catch (e) { console.log(`${model}: ${e && e.message}`); }
   }
   return json({ error: "The helper can't answer right now (its free daily allowance may be used up). Try again tomorrow, or read the guide.", sources: used.slice(0, 3).map(p => ({ title: p.title, url: p.url })) }, 503);
