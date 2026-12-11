@@ -39,6 +39,9 @@
     background: transparent; color: inherit; font: inherit; }
   #hpChat .hp-send { padding: 0 14px; border: 0; border-radius: 10px; background: var(--c-acc); color: var(--c-on); font-family: inherit; font-weight: 600; font-size: 14px; line-height: 1; cursor: pointer; }
   #hpChat .hp-send:disabled { opacity: .6; cursor: default; }
+  #hpChat .hp-wait { font-style: italic; color: var(--c-muted); animation: hpPulse 1.4s ease-in-out infinite; }
+  @keyframes hpPulse { 50% { opacity: .45; } }
+  @media (prefers-reduced-motion: reduce) { #hpChat .hp-wait { animation: none; } }
   #hpChat .hp-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   @media print { #hpChat { display: none; } }`;
 
@@ -77,6 +80,7 @@
     const d = document.createElement("div"); d.className = "hp-msg " + cls; d.innerHTML = html;
     log.appendChild(d); log.scrollTop = log.scrollHeight; return d;
   };
+  const WAIT = ["Thinking", "Reading the guide", "Inking", "Checking the pen holder", "Plotting", "Sketching", "Uncapping the pen", "Measuring twice", "Homing", "Doodling", "Tracing letters", "Leveling the bed", "Writing it out"];
   const sources = s => s && s.length ? `<ul class="hp-src">${s.map(x => `<li><a href="${esc(x.url)}"${/^https:\/\/handplot\.org\//.test(x.url) ? "" : ' target="_blank" rel="noopener"'}>${esc(x.title)}</a></li>`).join("")}</ul>` : "";
 
   $("form").addEventListener("submit", async e => {
@@ -84,7 +88,9 @@
     const question = q.value.trim();
     if (!question || send.disabled) return;
     add("hp-me", esc(question)); q.value = ""; q.style.height = "";
-    const wait = add("hp-bot", "<i>Thinking…</i>"); send.disabled = true;
+    const wait = add("hp-bot", '<span class="hp-sr">Thinking…</span><span class="hp-wait" aria-hidden="true">Thinking…</span>'); send.disabled = true;
+    // the answer takes ~10 s: change the word every 2 s so it's clearly working (shown only, not read out each time)
+    let n = 0; const tick = setInterval(() => { const w = wait.querySelector(".hp-wait"); if (w) w.textContent = WAIT[++n % WAIT.length] + "…"; }, 2000);
     try {
       const r = await fetch("/api/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ question, history: history.slice(-6) }) });
       const j = await r.json().catch(() => ({}));
@@ -98,6 +104,6 @@
     } catch {
       wait.innerHTML = 'Can\'t reach the helper (are you offline?). See the <a href="/#guide">guide</a>.';
     }
-    send.disabled = false; log.scrollTop = log.scrollHeight; q.focus();
+    clearInterval(tick); send.disabled = false; log.scrollTop = log.scrollHeight; q.focus();
   });
 })();
