@@ -44,7 +44,7 @@ test("/api/ask answers from the guide, with links to where the answer came from"
   assert.match(j.answer, /no cloud saves/);
   assert.ok(j.sources.length >= 1 && j.sources.every(s => s.title && /^https:\/\//.test(s.url)));
   const m = calls[0].input.messages;
-  assert.equal(m[0].role, "system"); assert.match(m[0].content, /GUIDE EXTRACTS/); assert.match(m[0].content, /cloud save/i);
+  assert.equal(m[0].role, "system"); assert.match(m[0].content, /SITE TEXT/); assert.match(m[0].content, /cloud save/i);
   assert.deepEqual(m.slice(1).map(x => x.role), ["user", "assistant", "user"], "a system message in the history is dropped");
 });
 
@@ -87,4 +87,26 @@ test("answers end with the answer, not with \"check the guide for more\"", async
   assert.equal(trim("No, there are no cloud saves. Everything stays in this browser. If you want to learn more, you can check the guide on handplot.org."), "No, there are no cloud saves. Everything stays in this browser.");
   assert.equal(trim("I don't know that one. Ask in the Handplot Discord (discord.gg/knwsvtPMGE)."), "I don't know that one. Ask in the Handplot Discord (discord.gg/knwsvtPMGE).");
   assert.equal(trim("Yes. Check the guide."), "Yes.");
+});
+
+test("/api/ask asks Gemini first with the whole site, tries the next Gemini model, then falls back to Workers AI", async () => {
+  const { onRequestPost } = await ask(), real = globalThis.fetch, calls = [];
+  try {
+    globalThis.fetch = async (url, init) => {
+      calls.push({ url, init, body: JSON.parse(init.body) });
+      if (calls.length === 1) return new Response("quota", { status: 429 });
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "hmm", thought: true }, { text: "Yes. Use the textured PEI plate." }] } }] }));
+    };
+    const env = { GEMINI_API_KEY: "k", AI: { run: async () => { throw new Error("should not be used"); } } };
+    const r = await onRequestPost({ request: post({ question: "Textured or cool plate?", history: [{ role: "assistant", content: "Hi!" }] }), env });
+    assert.equal(r.status, 200); assert.equal((await r.json()).answer, "Yes. Use the textured PEI plate.");
+    assert.equal(calls.length, 2); assert.notEqual(calls[0].url, calls[1].url);
+    const b = calls[1].body;
+    assert.equal(calls[1].init.headers["x-goog-api-key"], "k"); assert.ok(!calls[1].url.includes("k="));
+    assert.ok(b.systemInstruction.parts[0].text.length > 100000, "the whole site goes in");
+    assert.deepEqual(b.contents.map(c => c.role), ["model", "user"]);
+    globalThis.fetch = async () => { throw new Error("offline"); };
+    const d = await onRequestPost({ request: post({ question: "Is Handplot free?" }), env: { GEMINI_API_KEY: "k", AI: { run: async () => ({ response: "from Workers AI" }) } } });
+    assert.equal((await d.json()).answer, "from Workers AI");
+  } finally { globalThis.fetch = real; }
 });

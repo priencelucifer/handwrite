@@ -41,8 +41,9 @@ Handplot is free: no payment, no subscription, no ads. The pen holder files are 
 
 # This chat helper
 
-The "Ask about Handplot" helper answers from Handplot's own guide and pen holder instructions, using Cloudflare's
-Workers AI. Questions typed into it are sent to Cloudflare to be answered, so don't type personal information. It can
+The "Ask about Handplot" helper answers from Handplot's own guide and pen holder instructions, using Google's
+Gemini AI (with Cloudflare's Workers AI as a backup). Questions typed into it are sent to Google (or Cloudflare) to be
+answered and Google may use them to improve its products, so don't type personal information. It can
 be wrong: check the linked guide section. For anything it can't answer, ask in the Handplot Discord
 (discord.gg/knwsvtPMGE).
 

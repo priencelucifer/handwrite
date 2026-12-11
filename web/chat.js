@@ -1,5 +1,5 @@
 // "Ask about Handplot": a chat button on every page. Questions go to /api/ask (functions/api/ask.js), which answers from
-// the guide with Cloudflare Workers AI. Not shown in the offline copy (file://), where there's no server to ask.
+// the guide with Google Gemini (Cloudflare Workers AI as backup). Not shown in the offline copy (file://), where there's no server to ask.
 (function () {
   "use strict";
   if (location.protocol === "file:" || document.getElementById("hpChat")) return;
